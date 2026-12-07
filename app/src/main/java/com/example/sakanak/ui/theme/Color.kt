@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Color
 object SakanakColors {
     // Primary
     val Primary = Color(0xFF173B57)
-    val PrimaryDark = Color(0xFF102B40)       // [Estimate] Pressed state for primary buttons
+    val PrimaryDark = Color(0xFF102B40)
     val PrimaryLight = Color(0xFFEAF0F4)
 
     // Secondary

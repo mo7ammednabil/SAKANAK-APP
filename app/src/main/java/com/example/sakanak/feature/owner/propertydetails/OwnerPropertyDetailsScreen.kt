@@ -1,0 +1,570 @@
+package com.example.sakanak.feature.owner.propertydetails
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Bed
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import com.example.sakanak.domain.model.BedStatus
+import com.example.sakanak.domain.model.OwnerBed
+import com.example.sakanak.domain.model.OwnerProperty
+import com.example.sakanak.domain.model.OwnerRoom
+import com.example.sakanak.ui.components.OwnerTopAppBar
+import com.example.sakanak.ui.components.SakanakBadge
+import com.example.sakanak.ui.theme.SakanakColors
+import com.example.sakanak.ui.theme.SakanakDimens
+import java.util.Locale
+
+@Composable
+fun OwnerPropertyDetailsScreen(
+    viewModel: OwnerPropertyDetailsViewModel,
+    onNavigateBack: () -> Unit,
+    onNavigateToProfile: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val property = uiState.property
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            OwnerTopAppBar(
+                title = "Property Details",
+                subtitle = null,
+                showBackButton = true,
+                onBackClick = onNavigateBack,
+                onProfileClick = onNavigateToProfile
+            )
+        }
+    ) { innerPadding ->
+        if (property == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = uiState.errorMessage ?: "Loading property details...",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(SakanakColors.BackgroundMain)
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                // Top Property Selector Header Card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(SakanakColors.SurfaceSecondary)
+                        ) {
+                            AsyncImage(
+                                model = property.images.firstOrNull(),
+                                contentDescription = property.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ACTIVE PROPERTY",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = SakanakColors.Secondary,
+                                    fontSize = 11.sp,
+                                    letterSpacing = 0.5.sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = property.title,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                ),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "${property.totalBedsCount} Beds Total • ${property.address}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = SakanakColors.TextSecondary,
+                                    fontSize = 12.sp
+                                ),
+                                maxLines = 1
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(SakanakColors.PrimaryLight),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                contentDescription = "Select Property",
+                                tint = SakanakColors.Primary
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Current Occupancy Dark Navy Banner
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = SakanakColors.PrimaryDark)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Current Occupancy",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = SakanakColors.TextMuted,
+                                    fontSize = 12.sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = "${property.occupiedBedsCount} / ${property.totalBedsCount} Beds",
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        fontSize = 22.sp
+                                    )
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "${property.availableBedsCount} Available",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = Color(0xFF62D2C6),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SakanakBadge(
+                                    text = "• ${property.occupiedBedsCount} Occupied",
+                                    containerColor = Color(0xFF1E4663),
+                                    contentColor = Color(0xFF62D2C6)
+                                )
+                                SakanakBadge(
+                                    text = "• ${property.pendingBedsCount} Pending",
+                                    containerColor = Color(0xFF1E4663),
+                                    contentColor = SakanakColors.Warning
+                                )
+                            }
+                        }
+
+                        // Donut Ring Graphic
+                        val occupancyPct = if (property.totalBedsCount > 0) {
+                            ((property.occupiedBedsCount.toFloat() / property.totalBedsCount) * 100).toInt()
+                        } else 0
+
+                        Box(
+                            modifier = Modifier.size(64.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                progress = { (occupancyPct / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxSize(),
+                                color = Color(0xFF62D2C6),
+                                strokeWidth = 6.dp,
+                                trackColor = Color(0xFF1E4663)
+                            )
+                            Text(
+                                text = "$occupancyPct%",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    fontSize = 14.sp
+                                )
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Rooms List
+                property.rooms.forEach { room ->
+                    RoomSection(
+                        room = room,
+                        onConfirmMoveIn = { bedId -> viewModel.confirmMoveIn(room.id, bedId) },
+                        onConfirmMoveOut = { bedId -> viewModel.confirmMoveOut(room.id, bedId) }
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RoomSection(
+    room: OwnerRoom,
+    onConfirmMoveIn: (String) -> Unit,
+    onConfirmMoveOut: (String) -> Unit
+) {
+    Column {
+        // Room Header Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(SakanakColors.PrimaryLight, RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Bed,
+                        contentDescription = null,
+                        tint = SakanakColors.Primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = room.roomName,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = SakanakColors.TextPrimary,
+                        fontSize = 18.sp
+                    )
+                )
+            }
+
+            Text(
+                text = "${room.bedCount} Beds • ${room.roomType}",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = SakanakColors.TextSecondary,
+                    fontSize = 13.sp
+                )
+            )
+        }
+
+        // Bed Cards inside Room
+        room.beds.forEach { bed ->
+            BedCardItem(
+                bed = bed,
+                onConfirmMoveIn = { onConfirmMoveIn(bed.id) },
+                onConfirmMoveOut = { onConfirmMoveOut(bed.id) }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+fun BedCardItem(
+    bed: OwnerBed,
+    onConfirmMoveIn: () -> Unit,
+    onConfirmMoveOut: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(SakanakDimens.BorderWidth, SakanakColors.Border, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            when (bed.status) {
+                BedStatus.OCCUPIED -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(SakanakColors.SurfaceSecondary)
+                            ) {
+                                AsyncImage(
+                                    model = bed.tenant?.avatarUrl,
+                                    contentDescription = bed.tenant?.name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column {
+                                Text(
+                                    text = "${bed.bedName} • Move-in ${bed.moveInDate ?: "Sep 1"}",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = SakanakColors.TextSecondary,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = bed.tenant?.name ?: "Occupied Tenant",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = SakanakColors.TextPrimary,
+                                        fontSize = 16.sp
+                                    )
+                                )
+                            }
+                        }
+
+                        SakanakBadge(
+                            text = "• Occupied",
+                            containerColor = SakanakColors.SecondaryLight,
+                            contentColor = SakanakColors.Secondary
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Move-Out Button
+                    Button(
+                        onClick = onConfirmMoveOut,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = SakanakColors.PrimaryLight),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                            contentDescription = "Confirm Move-Out",
+                            tint = SakanakColors.Primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Confirm Move-Out",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = SakanakColors.Primary,
+                                fontSize = 14.sp
+                            )
+                        )
+                    }
+                }
+
+                BedStatus.PENDING -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(SakanakColors.WarningLight),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Person,
+                                    contentDescription = null,
+                                    tint = SakanakColors.Warning,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column {
+                                Text(
+                                    text = "${bed.bedName} • ${bed.pendingStudentNote ?: "Awaiting Signature"}",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = SakanakColors.TextSecondary,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = bed.pendingStudentName ?: "Pending Agreement",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = SakanakColors.TextPrimary,
+                                        fontSize = 16.sp
+                                    )
+                                )
+                            }
+                        }
+
+                        SakanakBadge(
+                            text = "• Pending",
+                            containerColor = SakanakColors.WarningLight,
+                            contentColor = SakanakColors.Warning
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Confirm Agreement & Move-In Button
+                    Button(
+                        onClick = onConfirmMoveIn,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = SakanakColors.PrimaryDark),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = "Confirm",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Confirm Rental Agreement & Move-In",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                fontSize = 14.sp
+                            )
+                        )
+                    }
+                }
+
+                BedStatus.AVAILABLE -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFDDF5EF)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Bed,
+                                    contentDescription = null,
+                                    tint = SakanakColors.Secondary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column {
+                                Text(
+                                    text = bed.bedName,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = SakanakColors.TextSecondary,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Ready for Tenant",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = SakanakColors.TextPrimary,
+                                        fontSize = 16.sp
+                                    )
+                                )
+                                Text(
+                                    text = "Listed at ${String.format(Locale.US, "%,d", bed.priceEgp)} EGP/mo",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = SakanakColors.TextMuted,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                            }
+                        }
+
+                        SakanakBadge(
+                            text = "• Available",
+                            containerColor = SakanakColors.SecondaryLight,
+                            contentColor = SakanakColors.Secondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

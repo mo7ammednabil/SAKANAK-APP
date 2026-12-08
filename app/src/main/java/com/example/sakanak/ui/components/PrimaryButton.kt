@@ -17,6 +17,7 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true
+
 ) {
     Button(
         onClick = onClick,
@@ -31,6 +32,7 @@ fun PrimaryButton(
         )
     ) {
         Text(
+
             text = text,
             style = MaterialTheme.typography.labelLarge
         )

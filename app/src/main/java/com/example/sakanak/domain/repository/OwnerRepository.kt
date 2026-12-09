@@ -2,6 +2,7 @@ package com.example.sakanak.domain.repository
 
 import com.example.sakanak.domain.model.AddPropertyFormState
 import com.example.sakanak.domain.model.ChatItem
+import com.example.sakanak.domain.model.ChatMessage
 import com.example.sakanak.domain.model.NotificationItem
 import com.example.sakanak.domain.model.OwnerActivityItem
 import com.example.sakanak.domain.model.OwnerBookingRequest
@@ -18,6 +19,8 @@ interface OwnerRepository {
     fun getBookingRequests(): Flow<List<OwnerBookingRequest>>
     fun getTenants(): Flow<List<TenantInfo>>
     fun getOwnerChats(): Flow<List<ChatItem>>
+    fun getOwnerChatMessages(chatId: String): Flow<List<ChatMessage>>
+    suspend fun sendMessage(chatId: String, text: String): Result<Unit>
     fun getOwnerNotifications(): Flow<List<NotificationItem>>
 
     suspend fun approveBookingRequest(requestId: String): Result<Unit>
@@ -31,4 +34,6 @@ interface OwnerRepository {
 
     suspend fun markNotificationAsRead(notificationId: String): Result<Unit>
     suspend fun markAllNotificationsAsRead(): Result<Unit>
+    suspend fun deleteNotification(notificationId: String): Result<Unit>
+    suspend fun restoreNotification(notification: NotificationItem, index: Int): Result<Unit>
 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.sakanak.R
+import com.example.sakanak.core.common.formatPrice
 import com.example.sakanak.domain.model.Property
 import com.example.sakanak.ui.theme.SakanakColors
 import com.example.sakanak.ui.theme.SakanakDimens
@@ -87,46 +88,49 @@ fun PropertyCard(
                     )
                 }
 
-                if (property.isVerified) {
-                    SakanakBadge(
-                        text = "Available",
-                        icon = Icons.Filled.CheckCircle,
-                        containerColor = SakanakColors.SecondaryLight,
-                        contentColor = SakanakColors.Secondary,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(10.dp)
-                    )
-                }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (property.isVerified) {
+                        SakanakBadge(
+                            text = "Available",
+                            icon = Icons.Filled.CheckCircle,
+                            containerColor = SakanakColors.SecondaryLight,
+                            contentColor = SakanakColors.Secondary
+                        )
+                    }
 
-                property.badgeText?.let { badge ->
-                    SakanakBadge(
-                        text = badge,
-                        containerColor = Color.White.copy(alpha = 0.9f),
-                        contentColor = SakanakColors.TextPrimary,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = if (property.isVerified) 90.dp else 10.dp, top = 10.dp)
-                    )
+                    property.badgeText?.let { badge ->
+                        SakanakBadge(
+                            text = badge,
+                            containerColor = Color.White.copy(alpha = 0.9f),
+                            contentColor = SakanakColors.TextPrimary
+                        )
+                    }
                 }
 
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                        .size(34.dp)
-                        .background(Color.White, CircleShape),
+                        .padding(4.dp)
+                        .size(SakanakDimens.MinTouchTarget),
                     contentAlignment = Alignment.Center
                 ) {
                     IconButton(
                         onClick = onFavoriteClick,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier
+                            .size(SakanakDimens.MinTouchTarget)
+                            .background(Color.White.copy(alpha = 0.9f), CircleShape)
                     ) {
                         Icon(
                             imageVector = if (property.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                             contentDescription = "Favorite",
-                            tint = if (property.isFavorite) Color.Red else SakanakColors.TextSecondary,
-                            modifier = Modifier.size(18.dp)
+                            tint = if (property.isFavorite) SakanakColors.Error else SakanakColors.TextSecondary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -162,7 +166,7 @@ fun PropertyCard(
                     Icon(
                         imageVector = Icons.Filled.Star,
                         contentDescription = "Rating",
-                        tint = Color(0xFFF59E0B),
+                        tint = SakanakColors.Warning,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -211,7 +215,7 @@ fun PropertyCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SakanakBadge(
-                    text = "${property.bedroomsCount} Beds",
+                    text = "${property.bedsCount} Beds",
                     icon = Icons.Filled.Bed,
                     containerColor = SakanakColors.SurfaceSecondary,
                     contentColor = SakanakColors.TextSecondary
@@ -234,8 +238,4 @@ fun PropertyCard(
             }
         }
     }
-}
-
-private fun formatPrice(price: Int): String {
-    return String.format("%,d", price)
 }

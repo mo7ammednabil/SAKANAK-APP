@@ -1,5 +1,8 @@
 package com.example.sakanak.feature.student.bookings
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -198,12 +201,26 @@ fun BookingsScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             // Bookings List
-            uiState.bookings.forEach { booking ->
-                BookingCardItem(
-                    booking = booking,
-                    onChatClick = { onNavigateToChat("c1") }
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+            if (uiState.bookings.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (uiState.selectedTab == 0) "No pending booking requests." else "No completed or past bookings.",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = SakanakColors.TextSecondary)
+                    )
+                }
+            } else {
+                uiState.bookings.forEach { booking ->
+                    BookingCardItem(
+                        booking = booking,
+                        onChatClick = { onNavigateToChat("c1") }
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
     }
@@ -374,12 +391,18 @@ fun BookingCardItem(
 
             // Actions or Locked State
             if (booking.status == BookingStatus.APPROVED) {
+                val context = LocalContext.current
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = { },
+                        onClick = {
+                            val phone = booking.ownerPhone?.takeIf { it.isNotBlank() } ?: return@Button
+                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
+                            context.startActivity(intent)
+                        },
+                        enabled = !booking.ownerPhone.isNullOrBlank(),
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp),

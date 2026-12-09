@@ -21,6 +21,7 @@ data class LandlordInfo(
 data class Property(
     val id: String,
     val title: String,            // e.g. "Sunny 2BR near Cairo University"
+    val description: String = "",  // e.g. "Fully furnished student flat near Cairo Univ"
     val priceEgp: Int,            // e.g. 3850
     val pricePeriod: String = "month",
     val isVerified: Boolean = true,
@@ -49,5 +50,8 @@ data class Property(
     val images: List<String> = emptyList(),
     val availableBeds: List<AvailableBed> = emptyList(),
     val landlord: LandlordInfo? = null,
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+    val latitude: Double? = 30.0378,
+    val longitude: Double? = 31.2117,
+    val liveLocationAddress: String? = "30.0378° N, 31.2117° E • Dokki, Giza"
 )

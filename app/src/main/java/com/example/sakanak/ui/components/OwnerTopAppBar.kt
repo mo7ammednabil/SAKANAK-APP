@@ -106,7 +106,7 @@ fun OwnerTopAppBar(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 onNotificationClick?.let { onClick ->
-                    Box(modifier = Modifier.clickable { onClick() }) {
+                    Box {
                         IconButton(onClick = { onClick() }) {
                             Icon(
                                 imageVector = Icons.Outlined.Notifications,
@@ -120,7 +120,7 @@ fun OwnerTopAppBar(
                                     .align(Alignment.TopEnd)
                                     .padding(top = 10.dp, end = 10.dp)
                                     .size(8.dp)
-                                    .background(SakanakColors.Secondary, CircleShape)
+                                    .background(SakanakColors.Success, CircleShape)
                             )
                         }
                     }

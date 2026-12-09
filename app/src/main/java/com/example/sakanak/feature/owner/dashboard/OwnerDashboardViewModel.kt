@@ -28,14 +28,16 @@ class OwnerDashboardViewModel(
                 repository.getDashboardStats(),
                 repository.getOwnerProperties(),
                 repository.getBookingRequests(),
-                repository.getRecentActivities()
-            ) { stats, properties, requests, activities ->
+                repository.getRecentActivities(),
+                repository.getOwnerNotifications()
+            ) { stats, properties, requests, activities, notifications ->
                 val pending = requests.filter { it.status == BookingRequestStatus.PENDING }
                 OwnerDashboardUiState(
                     stats = stats,
                     properties = properties,
                     pendingRequests = pending,
                     recentActivities = activities,
+                    hasUnreadNotifications = notifications.any { !it.isRead },
                     isLoading = false
                 )
             }.collect { newState ->

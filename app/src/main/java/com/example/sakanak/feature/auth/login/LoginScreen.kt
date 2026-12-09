@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.sakanak.domain.model.UserRole
 import com.example.sakanak.ui.components.SakanakButton
 import com.example.sakanak.ui.components.SakanakLogoHeader
 import com.example.sakanak.ui.components.SakanakTextField
@@ -41,8 +42,9 @@ fun LoginScreen(
     viewModel: LoginViewModel,
     onNavigateToSignup: () -> Unit,
     onNavigateToForgotPassword: () -> Unit,
-    onLoginSuccess: () -> Unit,
-    modifier: Modifier = Modifier
+    onLoginSuccess: (UserRole) -> Unit,
+    modifier: Modifier = Modifier,
+    onNavigateToConfirmEmail: ((email: String) -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -139,7 +141,15 @@ fun LoginScreen(
 
         SakanakButton(
             text = "Log In",
-            onClick = { viewModel.login(onLoginSuccess) }
+            isLoading = uiState.isLoading,
+            onClick = {
+                viewModel.login(
+                    onSuccess = onLoginSuccess,
+                    onUnverifiedEmail = { unverifiedEmail ->
+                        onNavigateToConfirmEmail?.invoke(unverifiedEmail)
+                    }
+                )
+            }
         )
 
         Spacer(modifier = Modifier.height(28.dp))

@@ -1,10 +1,15 @@
 package com.example.sakanak.core.navigation
 
+import java.net.URLEncoder
+
 sealed class Screen(val route: String) {
     data object Splash : Screen("splash")
     data object Onboarding : Screen("onboarding")
     data object Login : Screen("login")
     data object Signup : Screen("signup")
+    data object ConfirmEmail : Screen("confirm_email/{email}") {
+        fun createRoute(email: String): String = "confirm_email/${URLEncoder.encode(email, "UTF-8")}"
+    }
     data object ForgotPassword : Screen("forgot_password")
 
     // Student Screens

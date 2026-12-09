@@ -10,6 +10,7 @@ data class OwnerDashboardUiState(
     val properties: List<OwnerProperty> = emptyList(),
     val pendingRequests: List<OwnerBookingRequest> = emptyList(),
     val recentActivities: List<OwnerActivityItem> = emptyList(),
+    val hasUnreadNotifications: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )

@@ -23,15 +23,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.HomeWork
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -51,7 +51,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.example.sakanak.R
+import com.example.sakanak.ui.components.EditProfileBottomSheet
 import com.example.sakanak.ui.components.SakanakBadge
 import com.example.sakanak.ui.components.StudentBottomNavBar
 import com.example.sakanak.ui.components.StudentTopAppBar
@@ -109,29 +111,26 @@ fun ProfileScreen(
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Avatar Container with Verified Badge
-                    Box(modifier = Modifier.size(80.dp)) {
-                        Image(
-                            painter = painterResource(id = R.drawable.onboarding1),
-                            contentDescription = profile.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(80.dp)
-                                .clip(CircleShape)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(24.dp)
-                                .background(Color.White, CircleShape)
-                                .padding(2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = "Verified Student",
-                                tint = SakanakColors.Secondary,
-                                modifier = Modifier.size(20.dp)
+                    // Avatar Container with camera edit button
+                    Box(
+                        modifier = Modifier
+                            .size(80.dp)
+                            .clip(CircleShape)
+                            .clickable { viewModel.toggleEditSheet(true) }
+                    ) {
+                        if (!profile.avatarUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = profile.avatarUrl,
+                                contentDescription = profile.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(id = R.drawable.onboarding1),
+                                contentDescription = profile.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
                     }
@@ -150,7 +149,7 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
-                        text = profile.email,
+                        text = "${profile.email} • ${profile.phone}",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = SakanakColors.TextSecondary,
                             fontSize = 13.sp
@@ -159,7 +158,7 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // University & Faculty Pill
+                    // University, Faculty & City Pill
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = SakanakColors.PrimaryLight)
@@ -176,7 +175,7 @@ fun ProfileScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "${profile.university} • ${profile.faculty}",
+                                text = "${profile.university} • ${profile.faculty} • 📍 ${profile.city}",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = SakanakColors.Primary,
@@ -194,7 +193,7 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ProfileStatBox(
-                            value = "2",
+                            value = "${profile.activeLeasesCount}",
                             label = "Bookings",
                             modifier = Modifier.weight(1f)
                         )
@@ -279,13 +278,14 @@ fun ProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
+                    // Replaced "Personal Information" with "Edit Profile" (تعديل الملف الشخصي)
                     ProfileMenuRow(
-                        icon = Icons.Filled.Badge,
+                        icon = Icons.Filled.Edit,
                         iconTint = SakanakColors.Primary,
                         iconContainerColor = SakanakColors.PrimaryLight,
-                        title = "Personal Information",
-                        subtitle = "Student ID verified • Phone & Emergency contact",
-                        onClick = { }
+                        title = "Edit Profile (تعديل الملف الشخصي)",
+                        subtitle = "Edit photo, city, university & faculty",
+                        onClick = { viewModel.toggleEditSheet(true) }
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -295,8 +295,8 @@ fun ProfileScreen(
                         iconTint = SakanakColors.Primary,
                         iconContainerColor = SakanakColors.PrimaryLight,
                         title = "Language (English / العربية)",
-                        subtitle = "Current: English",
-                        badgeText = "EN",
+                        subtitle = if (profile.isLanguageEnglish) "Current: English" else "Current: العربية",
+                        badgeText = if (profile.isLanguageEnglish) "EN" else "AR",
                         badgeColor = SakanakColors.PrimaryLight,
                         badgeTextColor = SakanakColors.Primary,
                         onClick = viewModel::toggleLanguage
@@ -312,7 +312,7 @@ fun ProfileScreen(
                     .fillMaxWidth()
                     .clickable { onSwitchToOwner() },
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF86E6D9))
+                colors = CardDefaults.cardColors(containerColor = SakanakColors.SecondaryLight)
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -344,7 +344,7 @@ fun ProfileScreen(
                             )
                         )
                         Text(
-                            text = "List your apartment & manage student",
+                            text = "List your apartment & manage tenants",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextPrimary.copy(alpha = 0.8f),
                                 fontSize = 12.sp
@@ -377,7 +377,7 @@ fun ProfileScreen(
                         iconTint = SakanakColors.Primary,
                         iconContainerColor = SakanakColors.PrimaryLight,
                         title = "Help & Support",
-                        onClick = { }
+                        onClick = { onNavigateToRoute("chats") }
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -396,6 +396,27 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+
+    if (uiState.isEditSheetVisible) {
+        EditProfileBottomSheet(
+            currentName = profile.name,
+            currentCity = profile.city,
+            currentUniversityOrDistrict = profile.university,
+            currentFacultyOrRole = profile.faculty,
+            currentAvatarUrl = profile.avatarUrl,
+            currentPhone = profile.phone,
+            thirdFieldLabel = "University (الجامعة)",
+            thirdFieldPlaceholder = "e.g. Cairo University, Ain Shams",
+            thirdIcon = Icons.Filled.School,
+            fourthFieldLabel = "Faculty / College (الكلية)",
+            fourthFieldPlaceholder = "e.g. Engineering, Medicine",
+            fourthIcon = Icons.Filled.Work,
+            onSave = { name, city, university, faculty, avatarUrl, phone ->
+                viewModel.updateProfile(name, city, university, faculty, avatarUrl, phone)
+            },
+            onDismiss = { viewModel.toggleEditSheet(false) }
+        )
     }
 }
 

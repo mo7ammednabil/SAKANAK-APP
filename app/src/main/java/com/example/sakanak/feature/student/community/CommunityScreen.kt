@@ -30,16 +30,22 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,10 +53,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sakanak.R
+import com.example.sakanak.core.common.formatPrice
 import com.example.sakanak.domain.model.RoommateGroup
 import com.example.sakanak.ui.components.SakanakBadge
 import com.example.sakanak.ui.components.StudentBottomNavBar
@@ -109,7 +117,7 @@ fun CommunityScreen(
                         )
                     )
                     Text(
-                        text = "Find verified roommates near you",
+                        text = "Find roommates near you",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = SakanakColors.TextSecondary,
                             fontSize = 12.sp
@@ -118,7 +126,7 @@ fun CommunityScreen(
                 }
 
                 Button(
-                    onClick = { },
+                    onClick = { viewModel.toggleCreateDialog(true) },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = SakanakColors.PrimaryDark)
                 ) {
@@ -209,19 +217,94 @@ fun CommunityScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            (uiState.actionMessage ?: uiState.errorMessage)?.let { msg ->
+                val isErr = uiState.errorMessage != null
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                        .background(
+                            if (isErr) SakanakColors.ErrorLight else SakanakColors.SecondaryLight,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable { viewModel.clearMessages() }
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = if (isErr) SakanakColors.Error else SakanakColors.Secondary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+            }
 
             // Roommate Groups List
-            uiState.groups.forEach { group ->
-                RoommateGroupCard(group = group)
-                Spacer(modifier = Modifier.height(16.dp))
+            if (uiState.groups.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No roommate groups match your search.",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = SakanakColors.TextSecondary)
+                    )
+                }
+            } else {
+                uiState.groups.forEach { group ->
+                    RoommateGroupCard(
+                        group = group,
+                        onJoinClick = { viewModel.joinGroup(group.id, group.title) }
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
+    }
+
+    if (uiState.isCreateDialogVisible) {
+        var title by remember { mutableStateOf("") }
+        var area by remember { mutableStateOf("Dokki") }
+        var university by remember { mutableStateOf("Cairo University") }
+        var price by remember { mutableStateOf("2500") }
+        var description by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { viewModel.toggleCreateDialog(false) },
+            title = { Text("Create Roommate Group", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Group Title") }, singleLine = true)
+                    OutlinedTextField(value = area, onValueChange = { area = it }, label = { Text("Area") }, singleLine = true)
+                    OutlinedTextField(value = university, onValueChange = { university = it }, label = { Text("University") }, singleLine = true)
+                    OutlinedTextField(value = price, onValueChange = { price = it.filter { c -> c.isDigit() } }, label = { Text("Budget (EGP/mo)") }, singleLine = true)
+                    OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, maxLines = 2)
+                }
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.createGroup(title, area, university, price, description) }) {
+                    Text("Create")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.toggleCreateDialog(false) }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
 @Composable
-fun RoommateGroupCard(group: RoommateGroup) {
+fun RoommateGroupCard(
+    group: RoommateGroup,
+    onJoinClick: () -> Unit
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -248,8 +331,8 @@ fun RoommateGroupCard(group: RoommateGroup) {
                     SakanakBadge(
                         text = badge,
                         icon = Icons.AutoMirrored.Filled.MenuBook,
-                        containerColor = Color(0xFF64D2B1),
-                        contentColor = SakanakColors.PrimaryDark,
+                        containerColor = SakanakColors.SecondaryLight,
+                        contentColor = SakanakColors.Secondary,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .padding(10.dp)
@@ -280,7 +363,10 @@ fun RoommateGroupCard(group: RoommateGroup) {
                         fontWeight = FontWeight.Bold,
                         color = SakanakColors.TextPrimary,
                         fontSize = 16.sp
-                    )
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
 
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -384,7 +470,7 @@ fun RoommateGroupCard(group: RoommateGroup) {
 
                 // CTA Button
                 Button(
-                    onClick = { },
+                    onClick = onJoinClick,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (group.badgeText == "1 Spot Left") SakanakColors.PrimaryLight else SakanakColors.PrimaryDark,
@@ -408,8 +494,4 @@ fun RoommateGroupCard(group: RoommateGroup) {
             }
         }
     }
-}
-
-private fun formatPrice(price: Int): String {
-    return String.format("%,d", price)
 }

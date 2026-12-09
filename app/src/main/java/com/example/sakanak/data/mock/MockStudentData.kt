@@ -27,6 +27,7 @@ object MockStudentData {
         Property(
             id = "p1",
             title = "Sunny 2BR near Cairo University",
+            description = "Spacious and fully furnished 2-bedroom student apartment in Dokki. Features high-speed fiber Wi-Fi, air conditioning, study desks, and full kitchen amenities. Located just a 6-minute walk from Cairo University metro station.",
             priceEgp = 3850,
             pricePeriod = "month",
             isVerified = true,
@@ -63,6 +64,7 @@ object MockStudentData {
         Property(
             id = "p2",
             title = "Private Room in Abbas El-Akkad",
+            description = "Cozy private room in a modern apartment on Abbas El-Akkad street. Perfect for Al-Azhar or Ain Shams students seeking a quiet environment.",
             priceEgp = 2400,
             pricePeriod = "month",
             isVerified = true,
@@ -308,10 +310,10 @@ object MockStudentData {
         ChatItem(
             id = "c5",
             name = "SAKANAK Support",
-            lastMessage = "Your student ID verification has been approved.",
+            lastMessage = "Welcome to SAKANAK! Let us know if you need help finding housing.",
             timestamp = "Tue",
             unreadCount = 0,
-            isVerified = true
+            isVerified = false
         )
     )
 
@@ -361,15 +363,6 @@ object MockStudentData {
             isRead = true,
             groupHeader = NotificationGroupHeader.TODAY,
             iconType = "message"
-        ),
-        NotificationItem(
-            id = "n5",
-            title = "Student ID Verified",
-            description = "Your university verification is complete. You now have priority access.",
-            timestamp = "Yesterday",
-            isRead = true,
-            groupHeader = NotificationGroupHeader.EARLIER,
-            iconType = "verified"
         )
     )
 

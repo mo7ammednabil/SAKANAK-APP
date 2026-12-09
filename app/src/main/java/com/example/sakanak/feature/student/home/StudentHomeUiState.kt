@@ -8,5 +8,6 @@ data class StudentHomeUiState(
     val recommendedProperties: List<Property> = emptyList(),
     val recentlyAddedProperties: List<Property> = emptyList(),
     val searchQuery: String = "",
+    val hasUnreadNotifications: Boolean = false,
     val isLoading: Boolean = false
 )

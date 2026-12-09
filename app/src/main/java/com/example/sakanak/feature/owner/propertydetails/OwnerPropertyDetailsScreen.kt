@@ -1,5 +1,11 @@
 package com.example.sakanak.feature.owner.propertydetails
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +63,29 @@ import com.example.sakanak.ui.theme.SakanakColors
 import com.example.sakanak.ui.theme.SakanakDimens
 import java.util.Locale
 
+private fun openGoogleMaps(
+    context: Context,
+    latitude: Double?,
+    longitude: Double?,
+    address: String,
+    title: String
+) {
+    val uri = if (latitude != null && longitude != null) {
+        Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude(${Uri.encode(title)})")
+    } else {
+        Uri.parse("geo:0,0?q=${Uri.encode(address)}")
+    }
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+        setPackage("com.google.android.apps.maps")
+    }
+    try {
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        val browserUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${if (latitude != null && longitude != null) "$latitude,$longitude" else Uri.encode(address)}")
+        context.startActivity(Intent(Intent.ACTION_VIEW, browserUri))
+    }
+}
+
 @Composable
 fun OwnerPropertyDetailsScreen(
     viewModel: OwnerPropertyDetailsViewModel,
@@ -64,6 +93,7 @@ fun OwnerPropertyDetailsScreen(
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val property = uiState.property
 
@@ -101,6 +131,29 @@ fun OwnerPropertyDetailsScreen(
                     .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
                 // Top Property Selector Header Card
+                (uiState.actionMessage ?: uiState.errorMessage)?.let { msg ->
+                    val isErr = uiState.errorMessage != null
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp)
+                            .background(
+                                if (isErr) SakanakColors.ErrorLight else SakanakColors.SecondaryLight,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable { viewModel.clearMessages() }
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = if (isErr) SakanakColors.Error else SakanakColors.Secondary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        )
+                    }
+                }
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -256,6 +309,103 @@ fun OwnerPropertyDetailsScreen(
                                 )
                             )
                         }
+                    }
+                }
+
+                if (property.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "Property Description (وصف الشقة)",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = property.description,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = SakanakColors.TextSecondary,
+                                    fontSize = 13.sp
+                                )
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Location Card
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            openGoogleMaps(
+                                context = context,
+                                latitude = property.latitude,
+                                longitude = property.longitude,
+                                address = property.liveLocationAddress ?: "${property.address}, ${property.area}, ${property.city}",
+                                title = property.title
+                            )
+                        },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Filled.LocationOn,
+                                    contentDescription = null,
+                                    tint = SakanakColors.Primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Location & Address",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    )
+                                )
+                            }
+                            SakanakBadge(
+                                text = "Open Maps 🗺️",
+                                containerColor = SakanakColors.PrimaryLight,
+                                contentColor = SakanakColors.Primary
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = property.liveLocationAddress ?: "${property.address}, ${property.area}, ${property.city}",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = SakanakColors.TextPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            )
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Text(
+                            text = "📍 Near: ${property.university} (${property.distanceText})",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = SakanakColors.TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        )
                     }
                 }
 

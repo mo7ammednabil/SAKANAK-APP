@@ -12,17 +12,25 @@ class ForgotPasswordViewModel : ViewModel() {
     val uiState: StateFlow<ForgotPasswordUiState> = _uiState.asStateFlow()
 
     fun onEmailChange(value: String) {
-        _uiState.update { it.copy(email = value, errorMessage = null) }
+        _uiState.update { it.copy(email = value, errorMessage = null, isSuccess = false) }
     }
 
-    fun sendResetCode(onSuccess: () -> Unit) {
-        val state = _uiState.value
-        if (state.email.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Please enter your registered email address") }
+    fun sendResetCode() {
+        val email = _uiState.value.email.trim()
+        if (!EMAIL_REGEX.matches(email)) {
+            _uiState.update { it.copy(errorMessage = "Please enter a valid registered email address") }
             return
         }
 
-        _uiState.update { it.copy(isSuccess = true) }
-        onSuccess()
+        _uiState.update {
+            it.copy(
+                isSuccess = true,
+                errorMessage = null
+            )
+        }
+    }
+
+    companion object {
+        private val EMAIL_REGEX = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
     }
 }

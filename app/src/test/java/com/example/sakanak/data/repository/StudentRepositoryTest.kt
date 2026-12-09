@@ -29,7 +29,7 @@ class StudentRepositoryTest {
         val property = repository.getPropertyById("p1").first()
         assertNotNull(property)
         assertEquals("p1", property?.id)
-        assertEquals("Sunny 2BR near Cairo University", property?.title)
+        assertEquals("Dokki Student Flat", property?.title)
     }
 
     @Test
@@ -76,5 +76,19 @@ class StudentRepositoryTest {
         val notifications = repository.getNotifications().first()
         val n1 = notifications.find { it.id == "n1" }
         assertTrue(n1?.isRead == true)
+    }
+
+    @Test
+    fun deleteAndRestoreNotification_removesAndRestoresNotification() = runTest {
+        val initialList = repository.getNotifications().first()
+        val targetItem = initialList.first()
+
+        repository.deleteNotification(targetItem.id)
+        val afterDelete = repository.getNotifications().first()
+        assertTrue(afterDelete.none { it.id == targetItem.id })
+
+        repository.restoreNotification(targetItem, 0)
+        val afterRestore = repository.getNotifications().first()
+        assertTrue(afterRestore.any { it.id == targetItem.id })
     }
 }

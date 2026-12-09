@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -490,7 +491,13 @@ fun OwnerPropertyCardItem(
                     Button(
                         onClick = onOccupancyClick,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6E6F2)),
+                        contentPadding = PaddingValues(
+                            horizontal = 8.dp,
+                            vertical = 12.dp
+                        ),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD6E6F2)
+                        ),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(
@@ -499,9 +506,13 @@ fun OwnerPropertyCardItem(
                             tint = SakanakColors.Primary,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+
+                        Spacer(modifier = Modifier.width(4.dp))
+
                         Text(
                             text = "Occupancy",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = SakanakColors.Primary

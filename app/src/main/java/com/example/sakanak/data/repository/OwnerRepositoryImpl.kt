@@ -1,10 +1,11 @@
 package com.example.sakanak.data.repository
 
-import com.example.sakanak.data.mock.MockOwnerData
+import com.example.sakanak.data.mock.SharedMockDataSource
 import com.example.sakanak.domain.model.AddPropertyFormState
 import com.example.sakanak.domain.model.BedStatus
 import com.example.sakanak.domain.model.BookingRequestStatus
 import com.example.sakanak.domain.model.ChatItem
+import com.example.sakanak.domain.model.ChatMessage
 import com.example.sakanak.domain.model.NotificationItem
 import com.example.sakanak.domain.model.OwnerActivityItem
 import com.example.sakanak.domain.model.OwnerBed
@@ -17,21 +18,25 @@ import com.example.sakanak.domain.model.TenantInfo
 import com.example.sakanak.domain.model.TenantStatus
 import com.example.sakanak.domain.repository.OwnerRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withLock
 
-class OwnerRepositoryImpl : OwnerRepository {
+class OwnerRepositoryImpl(
+    private val sharedDataSource: SharedMockDataSource = SharedMockDataSource()
+) : OwnerRepository {
 
-    private val _properties = MutableStateFlow(MockOwnerData.mockProperties)
-    private val _bookingRequests = MutableStateFlow(MockOwnerData.mockBookingRequests)
-    private val _tenants = MutableStateFlow(MockOwnerData.mockTenants)
-    private val _activities = MutableStateFlow(MockOwnerData.mockActivities)
-    private val _notifications = MutableStateFlow(MockOwnerData.mockOwnerNotifications)
-    private val _chats = MutableStateFlow(MockOwnerData.mockOwnerChats)
+    private val stateMutex = sharedDataSource.stateMutex
+    private val _properties = sharedDataSource.ownerProperties
+    private val _bookingRequests = sharedDataSource.bookingRequests
+    private val _tenants = sharedDataSource.tenants
+    private val _activities = sharedDataSource.activities
+    private val _notifications = sharedDataSource.ownerNotifications
+    private val _chats = sharedDataSource.chats
 
     override fun getDashboardStats(): Flow<OwnerDashboardStats> {
-        return _properties.map { properties ->
+        return combine(_properties, _bookingRequests) { properties, bookingRequests ->
             val totalListings = properties.size
             val allBeds = properties.flatMap { it.rooms.flatMap { room -> room.beds } }
             val totalBedsCount = properties.sumOf { it.totalBedsCount }
@@ -40,7 +45,7 @@ class OwnerRepositoryImpl : OwnerRepository {
             val openCount = allBeds.count { it.status == BedStatus.AVAILABLE }
             val revenue = allBeds.filter { it.status == BedStatus.OCCUPIED }.sumOf { it.priceEgp }
             val occupancyPct = if (totalBedsCount > 0) ((occupiedCount.toFloat() / totalBedsCount) * 100).toInt() else 0
-            val pendingReqs = _bookingRequests.value.count { it.status == BookingRequestStatus.PENDING }
+            val pendingReqs = bookingRequests.count { it.status == BookingRequestStatus.PENDING }
 
             OwnerDashboardStats(
                 totalListings = totalListings,
@@ -69,39 +74,75 @@ class OwnerRepositoryImpl : OwnerRepository {
 
     override fun getOwnerChats(): Flow<List<ChatItem>> = _chats.asStateFlow()
 
+    override fun getOwnerChatMessages(chatId: String): Flow<List<ChatMessage>> =
+        sharedDataSource.getMessagesForChat(chatId)
+
+    override suspend fun sendMessage(chatId: String, text: String): Result<Unit> {
+        val trimmed = text.trim()
+        if (trimmed.isBlank()) {
+            return Result.failure(IllegalArgumentException("Message cannot be empty"))
+        }
+        sharedDataSource.appendMessage(
+            chatId = chatId,
+            senderName = "Tarek Mansour",
+            text = trimmed,
+            isFromMe = true
+        )
+        return Result.success(Unit)
+    }
+
     override fun getOwnerNotifications(): Flow<List<NotificationItem>> = _notifications.asStateFlow()
 
-    override suspend fun approveBookingRequest(requestId: String): Result<Unit> {
+    override suspend fun approveBookingRequest(requestId: String): Result<Unit> = stateMutex.withLock {
         val requests = _bookingRequests.value.toMutableList()
         val index = requests.indexOfFirst { it.id == requestId }
-        if (index == -1) return Result.failure(IllegalArgumentException("Request not found"))
+        if (index == -1) return@withLock Result.failure(IllegalArgumentException("Request not found"))
 
         val req = requests[index]
-        val updatedReq = req.copy(status = BookingRequestStatus.APPROVED)
-        requests[index] = updatedReq
+        if (req.status != BookingRequestStatus.PENDING) {
+            return@withLock Result.failure(IllegalStateException("Only pending requests can be approved"))
+        }
+
+        val targetProp = _properties.value.find { it.id == req.propertyId }
+            ?: return@withLock Result.failure(IllegalArgumentException("Property not found"))
+        val targetRoom = targetProp.rooms.find { it.roomName == req.roomName || it.id == req.roomName }
+            ?: return@withLock Result.failure(IllegalArgumentException("Room not found"))
+        val targetBed = targetRoom.beds.find { it.id == req.bedId || it.bedName == req.bedName }
+            ?: return@withLock Result.failure(IllegalArgumentException("Bed not found"))
+
+        if (targetBed.status != BedStatus.AVAILABLE) {
+            return@withLock Result.failure(
+                IllegalStateException("Bed is already ${targetBed.status.name.lowercase()} and cannot be assigned")
+            )
+        }
+
+        requests[index] = req.copy(status = BookingRequestStatus.APPROVED)
         _bookingRequests.value = requests
 
-        // Update bed status to PENDING (Awaiting Agreement & Move-In confirmation)
-        val props = _properties.value.map { prop ->
-            if (prop.id == req.propertyId) {
-                val updatedRooms = prop.rooms.map { room ->
-                    val updatedBeds = room.beds.map { bed ->
-                        if (bed.id == req.bedId || (bed.bedName == req.bedName && room.roomName == req.roomName)) {
-                            bed.copy(
-                                status = BedStatus.PENDING,
-                                pendingStudentName = req.studentName,
-                                pendingStudentAvatarUrl = req.studentAvatarUrl,
-                                pendingStudentNote = "Awaiting Signature",
-                                moveInDate = req.moveInDate
+        // Update bed status to PENDING (Awaiting Agreement & Move-In confirmation), keeping occupancy separate
+        _properties.value = _properties.value.map { prop ->
+            if (prop.id == targetProp.id) {
+                prop.copy(
+                    rooms = prop.rooms.map { room ->
+                        if (room.id == targetRoom.id) {
+                            room.copy(
+                                beds = room.beds.map { bed ->
+                                    if (bed.id == targetBed.id) {
+                                        bed.copy(
+                                            status = BedStatus.PENDING,
+                                            pendingStudentName = req.studentName,
+                                            pendingStudentAvatarUrl = req.studentAvatarUrl,
+                                            pendingStudentNote = "Awaiting Signature",
+                                            moveInDate = req.moveInDate
+                                        )
+                                    } else bed
+                                }
                             )
-                        } else bed
+                        } else room
                     }
-                    room.copy(beds = updatedBeds)
-                }
-                prop.copy(rooms = updatedRooms)
+                )
             } else prop
         }
-        _properties.value = props
 
         val newActivity = OwnerActivityItem(
             id = "act_${System.currentTimeMillis()}",
@@ -112,39 +153,41 @@ class OwnerRepositoryImpl : OwnerRepository {
         )
         _activities.value = listOf(newActivity) + _activities.value
 
-        return Result.success(Unit)
+        Result.success(Unit)
     }
 
-    override suspend fun rejectBookingRequest(requestId: String): Result<Unit> {
+    override suspend fun rejectBookingRequest(requestId: String): Result<Unit> = stateMutex.withLock {
         val requests = _bookingRequests.value.toMutableList()
         val index = requests.indexOfFirst { it.id == requestId }
-        if (index == -1) return Result.failure(IllegalArgumentException("Request not found"))
+        if (index == -1) return@withLock Result.failure(IllegalArgumentException("Request not found"))
 
         val req = requests[index]
         requests[index] = req.copy(status = BookingRequestStatus.REJECTED)
         _bookingRequests.value = requests
 
-        return Result.success(Unit)
+        Result.success(Unit)
     }
 
     override suspend fun confirmRentalAgreementAndMoveIn(
         propertyId: String,
         roomId: String,
         bedId: String
-    ): Result<Unit> {
+    ): Result<Unit> = stateMutex.withLock {
         val currentProps = _properties.value
         val targetProp = currentProps.find { it.id == propertyId }
-            ?: return Result.failure(IllegalArgumentException("Property not found"))
+            ?: return@withLock Result.failure(IllegalArgumentException("Property not found"))
 
         val targetRoom = targetProp.rooms.find { it.id == roomId || it.roomName == roomId }
-            ?: targetProp.rooms.flatMap { listOf(it) }.firstOrNull()
-            ?: return Result.failure(IllegalArgumentException("Room not found"))
+            ?: return@withLock Result.failure(IllegalArgumentException("Room not found"))
 
         val targetBed = targetRoom.beds.find { it.id == bedId || it.bedName == bedId }
-            ?: return Result.failure(IllegalArgumentException("Bed not found"))
+            ?: return@withLock Result.failure(IllegalArgumentException("Bed not found"))
 
         if (targetBed.status == BedStatus.OCCUPIED) {
-            return Result.failure(IllegalStateException("Bed is already occupied by another tenant!"))
+            return@withLock Result.failure(IllegalStateException("Bed is already occupied by another tenant!"))
+        }
+        if (targetBed.status != BedStatus.PENDING) {
+            return@withLock Result.failure(IllegalStateException("Cannot confirm move-in on an available bed without an approved booking"))
         }
 
         val tenantName = targetBed.pendingStudentName ?: "New Tenant"
@@ -164,28 +207,29 @@ class OwnerRepositoryImpl : OwnerRepository {
             status = TenantStatus.ACTIVE
         )
 
-        val updatedProps = currentProps.map { prop ->
+        _properties.value = currentProps.map { prop ->
             if (prop.id == propertyId) {
-                val updatedRooms = prop.rooms.map { r ->
-                    if (r.id == targetRoom.id) {
-                        val updatedBeds = r.beds.map { b ->
-                            if (b.id == targetBed.id) {
-                                b.copy(
-                                    status = BedStatus.OCCUPIED,
-                                    tenant = newTenant,
-                                    pendingStudentName = null,
-                                    pendingStudentNote = null
-                                )
-                            } else b
-                        }
-                        r.copy(beds = updatedBeds)
-                    } else r
-                }
-                prop.copy(rooms = updatedRooms)
+                prop.copy(
+                    rooms = prop.rooms.map { r ->
+                        if (r.id == targetRoom.id) {
+                            r.copy(
+                                beds = r.beds.map { b ->
+                                    if (b.id == targetBed.id) {
+                                        b.copy(
+                                            status = BedStatus.OCCUPIED,
+                                            tenant = newTenant,
+                                            pendingStudentName = null,
+                                            pendingStudentNote = null
+                                        )
+                                    } else b
+                                }
+                            )
+                        } else r
+                    }
+                )
             } else prop
         }
 
-        _properties.value = updatedProps
         _tenants.value = listOf(newTenant) + _tenants.value
 
         val newActivity = OwnerActivityItem(
@@ -197,63 +241,127 @@ class OwnerRepositoryImpl : OwnerRepository {
         )
         _activities.value = listOf(newActivity) + _activities.value
 
-        return Result.success(Unit)
+        Result.success(Unit)
     }
 
     override suspend fun confirmMoveOut(
         propertyId: String,
         roomId: String,
         bedId: String
-    ): Result<Unit> {
-        val updatedProps = _properties.value.map { prop ->
+    ): Result<Unit> = stateMutex.withLock {
+        val currentProps = _properties.value
+        val targetProp = currentProps.find { it.id == propertyId }
+            ?: return@withLock Result.failure(IllegalArgumentException("Property not found"))
+        val targetRoom = targetProp.rooms.find { it.id == roomId || it.roomName == roomId }
+            ?: return@withLock Result.failure(IllegalArgumentException("Room not found"))
+        val targetBed = targetRoom.beds.find { it.id == bedId || it.bedName == bedId }
+            ?: return@withLock Result.failure(IllegalArgumentException("Bed not found"))
+
+        if (targetBed.status != BedStatus.OCCUPIED) {
+            return@withLock Result.failure(IllegalStateException("Only an occupied bed can be checked out"))
+        }
+
+        val departingTenant = targetBed.tenant
+
+        _properties.value = currentProps.map { prop ->
             if (prop.id == propertyId) {
-                val updatedRooms = prop.rooms.map { room ->
-                    if (room.id == roomId || room.roomName == roomId) {
-                        val updatedBeds = room.beds.map { bed ->
-                            if (bed.id == bedId || bed.bedName == bedId) {
-                                bed.copy(
-                                    status = BedStatus.AVAILABLE,
-                                    tenant = null,
-                                    pendingStudentName = null,
-                                    pendingStudentNote = null
-                                )
-                            } else bed
-                        }
-                        room.copy(beds = updatedBeds)
-                    } else room
-                }
-                prop.copy(rooms = updatedRooms)
+                prop.copy(
+                    rooms = prop.rooms.map { room ->
+                        if (room.id == targetRoom.id) {
+                            room.copy(
+                                beds = room.beds.map { bed ->
+                                    if (bed.id == targetBed.id) {
+                                        bed.copy(
+                                            status = BedStatus.AVAILABLE,
+                                            tenant = null,
+                                            pendingStudentName = null,
+                                            pendingStudentNote = null,
+                                            moveInDate = null
+                                        )
+                                    } else bed
+                                }
+                            )
+                        } else room
+                    }
+                )
             } else prop
         }
 
-        _properties.value = updatedProps
-        return Result.success(Unit)
+        if (departingTenant != null) {
+            _tenants.value = _tenants.value.map { tenant ->
+                if (tenant.id == departingTenant.id) tenant.copy(status = TenantStatus.MOVED_OUT) else tenant
+            }
+        }
+
+        val newActivity = OwnerActivityItem(
+            id = "act_${System.currentTimeMillis()}",
+            title = "Tenant Moved Out",
+            description = "${departingTenant?.name ?: "Tenant"} moved out from ${targetProp.title} • ${targetBed.bedName}",
+            timestamp = "Just now",
+            type = "move_out"
+        )
+        _activities.value = listOf(newActivity) + _activities.value
+
+        Result.success(Unit)
     }
 
-    override suspend fun addProperty(formState: AddPropertyFormState): Result<String> {
-        val newId = "p_${System.currentTimeMillis()}"
-        val price = formState.monthlyPriceEgp.toIntOrNull() ?: 4500
+    override suspend fun addProperty(formState: AddPropertyFormState): Result<String> = stateMutex.withLock {
+        if (formState.title.isBlank()) {
+            return@withLock Result.failure(IllegalArgumentException("Property title is required"))
+        }
+        val price = formState.monthlyPriceEgp.toIntOrNull()
+        if (price == null || price <= 0) {
+            return@withLock Result.failure(IllegalArgumentException("Monthly price must be greater than zero"))
+        }
+        if (formState.areaDistrict.isBlank() || formState.address.isBlank()) {
+            return@withLock Result.failure(IllegalArgumentException("Area and address are required"))
+        }
+        if (formState.bedroomsCount < 1 || formState.totalBedsCount < 1 || formState.bathroomsCount < 1) {
+            return@withLock Result.failure(IllegalArgumentException("Bedrooms, beds, and bathrooms must be at least 1"))
+        }
 
-        val room1Beds = listOf(
-            OwnerBed(id = "${newId}_b1", bedName = "Bed A", roomName = "Room 1", status = BedStatus.AVAILABLE, priceEgp = price),
-            OwnerBed(id = "${newId}_b2", bedName = "Bed B", roomName = "Room 1", status = BedStatus.AVAILABLE, priceEgp = price)
-        )
-        val room2Beds = listOf(
-            OwnerBed(id = "${newId}_b3", bedName = "Bed C", roomName = "Room 2", status = BedStatus.AVAILABLE, priceEgp = price),
-            OwnerBed(id = "${newId}_b4", bedName = "Bed D", roomName = "Room 2", status = BedStatus.AVAILABLE, priceEgp = price)
-        )
+        val newId = "p_${System.currentTimeMillis()}"
+        val roomCount = formState.bedroomsCount
+        val totalBeds = formState.totalBedsCount
+        val baseBedsPerRoom = totalBeds / roomCount
+        val remainder = totalBeds % roomCount
+
+        var bedIndex = 0
+        val generatedRooms = (1..roomCount).map { roomNumber ->
+            val bedsInThisRoom = baseBedsPerRoom + if (roomNumber <= remainder) 1 else 0
+            val roomName = "Room $roomNumber"
+            val roomBeds = (0 until bedsInThisRoom).map {
+                val label = if (bedIndex < 26) ('A' + bedIndex).toString() else (bedIndex + 1).toString()
+                bedIndex++
+                OwnerBed(
+                    id = "${newId}_b$bedIndex",
+                    bedName = "Bed $label",
+                    roomName = roomName,
+                    status = BedStatus.AVAILABLE,
+                    priceEgp = price
+                )
+            }
+            OwnerRoom(
+                id = "${newId}_r$roomNumber",
+                roomName = roomName,
+                bedCount = bedsInThisRoom,
+                roomType = if (roomNumber == 1) "Master" else "Standard",
+                beds = roomBeds
+            )
+        }
 
         val newProperty = OwnerProperty(
             id = newId,
-            title = formState.title.ifBlank { "Sunny Student Flat in ${formState.areaDistrict}" },
+            title = formState.title.trim(),
+            description = formState.description.trim().ifBlank { "Cozy student apartment near ${formState.universityProximity}." },
             priceEgp = price,
             status = OwnerPropertyStatus.ACTIVE,
             isVerified = true,
-            address = formState.address,
-            area = formState.areaDistrict.split(",").firstOrNull()?.trim() ?: "Dokki",
+            address = formState.address.trim(),
+            area = formState.areaDistrict.split(",").firstOrNull()?.trim().orEmpty().ifBlank { formState.areaDistrict },
             city = formState.city,
             governorate = formState.governorate,
-            university = formState.universityProximity,
+            university = formState.universityProximity.trim(),
             distanceText = "5 min walk",
             bedroomsCount = formState.bedroomsCount,
             totalBeds = formState.totalBedsCount,
@@ -270,10 +378,10 @@ class OwnerRepositoryImpl : OwnerRepository {
                     "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688"
                 )
             },
-            rooms = listOf(
-                OwnerRoom(id = "${newId}_r1", roomName = "Room 1", bedCount = 2, roomType = "Master", beds = room1Beds),
-                OwnerRoom(id = "${newId}_r2", roomName = "Room 2", bedCount = 2, roomType = "Standard", beds = room2Beds)
-            )
+            rooms = generatedRooms,
+            latitude = formState.latitude ?: 30.0444,
+            longitude = formState.longitude ?: 31.2357,
+            liveLocationAddress = formState.liveLocationAddress ?: "30.0444° N, 31.2357° E • ${formState.areaDistrict}"
         )
 
         _properties.value = listOf(newProperty) + _properties.value
@@ -287,18 +395,18 @@ class OwnerRepositoryImpl : OwnerRepository {
         )
         _activities.value = listOf(newActivity) + _activities.value
 
-        return Result.success(newId)
+        Result.success(newId)
     }
 
-    override suspend fun updateProperty(property: OwnerProperty): Result<Unit> {
+    override suspend fun updateProperty(property: OwnerProperty): Result<Unit> = stateMutex.withLock {
         val current = _properties.value.toMutableList()
         val index = current.indexOfFirst { it.id == property.id }
         if (index != -1) {
             current[index] = property
             _properties.value = current
-            return Result.success(Unit)
+            return@withLock Result.success(Unit)
         }
-        return Result.failure(IllegalArgumentException("Property not found"))
+        Result.failure(IllegalArgumentException("Property not found"))
     }
 
     override suspend fun markNotificationAsRead(notificationId: String): Result<Unit> {
@@ -310,6 +418,22 @@ class OwnerRepositoryImpl : OwnerRepository {
 
     override suspend fun markAllNotificationsAsRead(): Result<Unit> {
         _notifications.value = _notifications.value.map { it.copy(isRead = true) }
+        return Result.success(Unit)
+    }
+
+    override suspend fun deleteNotification(notificationId: String): Result<Unit> {
+        _notifications.value = _notifications.value.filterNot { it.id == notificationId }
+        return Result.success(Unit)
+    }
+
+    override suspend fun restoreNotification(notification: NotificationItem, index: Int): Result<Unit> {
+        val current = _notifications.value.toMutableList()
+        if (index in 0..current.size) {
+            current.add(index, notification)
+        } else {
+            current.add(notification)
+        }
+        _notifications.value = current
         return Result.success(Unit)
     }
 }

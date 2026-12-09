@@ -7,6 +7,7 @@ import com.example.sakanak.feature.owner.addproperty.AddPropertyViewModel
 import com.example.sakanak.feature.owner.bookingrequests.OwnerRequestsViewModel
 import com.example.sakanak.feature.owner.chats.OwnerChatsViewModel
 import com.example.sakanak.feature.owner.dashboard.OwnerDashboardViewModel
+import com.example.sakanak.feature.owner.editproperty.EditPropertyViewModel
 import com.example.sakanak.feature.owner.notifications.OwnerNotificationsViewModel
 import com.example.sakanak.feature.owner.profile.OwnerProfileViewModel
 import com.example.sakanak.feature.owner.properties.OwnerPropertiesViewModel
@@ -30,6 +31,10 @@ class OwnerViewModelFactory(
             modelClass.isAssignableFrom(OwnerPropertyDetailsViewModel::class.java) -> {
                 requireNotNull(propertyId) { "propertyId is required for OwnerPropertyDetailsViewModel" }
                 OwnerPropertyDetailsViewModel(repository, propertyId) as T
+            }
+            modelClass.isAssignableFrom(EditPropertyViewModel::class.java) -> {
+                requireNotNull(propertyId) { "propertyId is required for EditPropertyViewModel" }
+                EditPropertyViewModel(repository, propertyId) as T
             }
             modelClass.isAssignableFrom(AddPropertyViewModel::class.java) -> {
                 AddPropertyViewModel(repository) as T

@@ -1,5 +1,10 @@
 package com.example.sakanak.feature.student.propertydetails
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,12 +74,36 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.sakanak.R
+import com.example.sakanak.core.common.formatPrice
 import com.example.sakanak.domain.model.AvailableBed
 import com.example.sakanak.ui.components.SakanakBadge
 import com.example.sakanak.ui.components.SakanakButton
 import com.example.sakanak.ui.components.StudentTopAppBar
 import com.example.sakanak.ui.theme.SakanakColors
 import com.example.sakanak.ui.theme.SakanakDimens
+
+private fun openGoogleMaps(
+    context: Context,
+    latitude: Double?,
+    longitude: Double?,
+    address: String,
+    title: String
+) {
+    val uri = if (latitude != null && longitude != null) {
+        Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude(${Uri.encode(title)})")
+    } else {
+        Uri.parse("geo:0,0?q=${Uri.encode(address)}")
+    }
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+        setPackage("com.google.android.apps.maps")
+    }
+    try {
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        val browserUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${if (latitude != null && longitude != null) "$latitude,$longitude" else Uri.encode(address)}")
+        context.startActivity(Intent(Intent.ACTION_VIEW, browserUri))
+    }
+}
 
 @Composable
 fun PropertyDetailsScreen(
@@ -79,6 +112,7 @@ fun PropertyDetailsScreen(
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val property = uiState.property
 
@@ -130,6 +164,8 @@ fun PropertyDetailsScreen(
                     .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
                 // Header Image Container
+                val imageCount = property.images.size.coerceAtLeast(1)
+                val pagerState = rememberPagerState(pageCount = { imageCount })
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -137,12 +173,17 @@ fun PropertyDetailsScreen(
                         .clip(RoundedCornerShape(20.dp))
                 ) {
                     if (property.images.isNotEmpty()) {
-                        AsyncImage(
-                            model = property.images.first(),
-                            contentDescription = property.title,
-                            contentScale = ContentScale.Crop,
+                        HorizontalPager(
+                            state = pagerState,
                             modifier = Modifier.fillMaxSize()
-                        )
+                        ) { page ->
+                            AsyncImage(
+                                model = property.images[page],
+                                contentDescription = "${property.title} image ${page + 1}",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     } else {
                         Image(
                             painter = painterResource(id = R.drawable.onboarding1),
@@ -172,7 +213,7 @@ fun PropertyDetailsScreen(
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "1 / 3",
+                            text = "${pagerState.currentPage + 1} / $imageCount",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
@@ -257,19 +298,61 @@ fun PropertyDetailsScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable {
+                                openGoogleMaps(
+                                    context = context,
+                                    latitude = property.latitude,
+                                    longitude = property.longitude,
+                                    address = property.liveLocationAddress ?: "${property.area}, ${property.city} • ${property.governorate}",
+                                    title = property.title
+                                )
+                            }
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.LocationOn,
-                                contentDescription = null,
-                                tint = SakanakColors.TextSecondary,
+                                contentDescription = "Open location in Google Maps",
+                                tint = SakanakColors.Primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = property.distanceText,
+                                text = "${property.distanceText} • Open Maps 🗺️",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    color = SakanakColors.TextSecondary,
+                                    color = SakanakColors.Primary,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (property.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(SakanakDimens.BorderWidth, SakanakColors.Border, RoundedCornerShape(20.dp)),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "About This Property (وصف الشقة)",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = property.description,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = SakanakColors.TextSecondary,
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp
                                 )
                             )
                         }
@@ -287,6 +370,122 @@ fun PropertyDetailsScreen(
                     SpecBox("${property.bedsCount}\nBeds", Icons.Filled.Bed, Modifier.weight(1f))
                     SpecBox("${property.bathroomsCount}\nBath", Icons.Filled.Bathtub, Modifier.weight(1f))
                     SpecBox("Max ${property.capacity}\nCapacity", Icons.Filled.Groups, Modifier.weight(1f))
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Location & Proximity Card
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            openGoogleMaps(
+                                context = context,
+                                latitude = property.latitude,
+                                longitude = property.longitude,
+                                address = property.liveLocationAddress ?: "${property.area}, ${property.city} • ${property.governorate}",
+                                title = property.title
+                            )
+                        }
+                        .border(SakanakDimens.BorderWidth, SakanakColors.Border, RoundedCornerShape(20.dp)),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .background(SakanakColors.PrimaryLight, RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Map,
+                                        contentDescription = null,
+                                        tint = SakanakColors.Primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Location & Proximity",
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    )
+                                )
+                            }
+                            SakanakBadge(
+                                text = property.university,
+                                containerColor = SakanakColors.SecondaryLight,
+                                contentColor = SakanakColors.Secondary
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.LocationOn,
+                                contentDescription = null,
+                                tint = SakanakColors.Primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = property.liveLocationAddress ?: "${property.area}, ${property.city} • ${property.governorate}",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SakanakColors.TextPrimary,
+                                    fontSize = 13.sp
+                                )
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Text(
+                            text = "📍 Campus Proximity: ${property.distanceText}",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = SakanakColors.TextSecondary,
+                                fontSize = 12.sp
+                            ),
+                            modifier = Modifier.padding(start = 24.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedButton(
+                            onClick = {
+                                openGoogleMaps(
+                                    context = context,
+                                    latitude = property.latitude,
+                                    longitude = property.longitude,
+                                    address = property.liveLocationAddress ?: "${property.area}, ${property.city} • ${property.governorate}",
+                                    title = property.title
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Map,
+                                contentDescription = "Open in Google Maps",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Open in Google Maps (خرائط جوجل)",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -336,11 +535,21 @@ fun PropertyDetailsScreen(
                             )
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SakanakBadge("Wi-Fi", icon = Icons.Filled.Wifi)
-                            SakanakBadge("AC", icon = Icons.Outlined.AcUnit)
-                            SakanakBadge("Washing Machine", icon = Icons.Filled.LocalLaundryService)
-                            SakanakBadge("Desk", icon = Icons.Filled.Desk)
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            property.amenities.forEach { amenity ->
+                                val icon = when {
+                                    amenity.contains("Wi-Fi", ignoreCase = true) -> Icons.Filled.Wifi
+                                    amenity.contains("AC", ignoreCase = true) -> Icons.Outlined.AcUnit
+                                    amenity.contains("Wash", ignoreCase = true) -> Icons.Filled.LocalLaundryService
+                                    amenity.contains("Desk", ignoreCase = true) -> Icons.Filled.Desk
+                                    else -> Icons.Filled.Check
+                                }
+                                SakanakBadge(amenity, icon = icon)
+                            }
                         }
                     }
                 }
@@ -640,8 +849,4 @@ fun BedSelectorCard(
             }
         }
     }
-}
-
-private fun formatPrice(price: Int): String {
-    return String.format("%,d", price)
 }

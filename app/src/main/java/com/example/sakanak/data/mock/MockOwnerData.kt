@@ -3,6 +3,7 @@ package com.example.sakanak.data.mock
 import com.example.sakanak.domain.model.BedStatus
 import com.example.sakanak.domain.model.BookingRequestStatus
 import com.example.sakanak.domain.model.ChatItem
+import com.example.sakanak.domain.model.ChatMessage
 import com.example.sakanak.domain.model.NotificationGroupHeader
 import com.example.sakanak.domain.model.NotificationItem
 import com.example.sakanak.domain.model.OwnerActivityItem
@@ -69,6 +70,7 @@ object MockOwnerData {
         OwnerProperty(
             id = "p1",
             title = "Dokki Student Flat",
+            description = "Spacious and fully furnished 2-bedroom student apartment in Dokki. Features high-speed fiber Wi-Fi, air conditioning, study desks, and full kitchen amenities.",
             priceEgp = 4500,
             status = OwnerPropertyStatus.ACTIVE,
             isVerified = true,
@@ -260,13 +262,12 @@ object MockOwnerData {
             studentAvatarUrl = "https://images.unsplash.com/photo-1534528741775-53994a69daeb",
             university = "Cairo Univ",
             major = "Engineering",
-            isVerified = true,
             propertyId = "p1",
             propertyTitle = "Dokki 2BR",
             roomName = "Room 1",
-            bedId = "bed_a",
-            bedName = "Bed A",
-            priceEgp = 4500,
+            bedId = "bed_b",
+            bedName = "Bed B",
+            priceEgp = 3200,
             moveInDate = "Sep 1, 2025",
             durationMonths = 9,
             timeAgo = "2h ago",
@@ -280,12 +281,11 @@ object MockOwnerData {
             studentAvatarUrl = "https://images.unsplash.com/photo-1517841905240-472988babdf9",
             university = "AUC",
             major = "Architecture",
-            isVerified = true,
             propertyId = "p2",
             propertyTitle = "Maadi Studio",
             roomName = "Room 1",
             bedId = "p2_bed_b",
-            bedName = "Bed A",
+            bedName = "Bed B",
             priceEgp = 6200,
             moveInDate = "Sep 15, 2025",
             durationMonths = 12,
@@ -300,7 +300,6 @@ object MockOwnerData {
             studentAvatarUrl = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d",
             university = "Ain Shams",
             major = "Medicine",
-            isVerified = false,
             propertyId = "p3",
             propertyTitle = "Zamalek 3BR",
             roomName = "Room 1",
@@ -320,7 +319,6 @@ object MockOwnerData {
             studentAvatarUrl = "https://images.unsplash.com/photo-1500648767791-00dcc994a43e",
             university = "Cairo Univ",
             major = "Pharmacy",
-            isVerified = true,
             propertyId = "p1",
             propertyTitle = "Dokki 2BR",
             roomName = "Room 2",
@@ -398,7 +396,7 @@ object MockOwnerData {
             lastMessage = "Hi Tarek, is Bed A in Dokki flat still available for Sep 1?",
             timestamp = "11:20 AM",
             unreadCount = 2,
-            isVerified = true,
+            isVerified = false,
             isOnline = true,
             isOwner = false,
             avatarUrl = "https://images.unsplash.com/photo-1534528741775-53994a69daeb"
@@ -409,9 +407,20 @@ object MockOwnerData {
             lastMessage = "I have submitted a booking request for the Maadi Studio.",
             timestamp = "Yesterday",
             unreadCount = 0,
-            isVerified = true,
+            isVerified = false,
             isOnline = false,
             avatarUrl = "https://images.unsplash.com/photo-1517841905240-472988babdf9"
+        )
+    )
+
+    val mockOwnerChatMessages = mapOf(
+        "c_own_1" to listOf(
+            ChatMessage("om1", "Omar Hassan", "Hi Tarek, is Bed A in Dokki flat still available for Sep 1?", "11:15 AM", isFromMe = false),
+            ChatMessage("om2", "Me", "Hello Omar! Bed B is currently available in Room 1.", "11:18 AM", isFromMe = true),
+            ChatMessage("om3", "Omar Hassan", "Great, I submitted a booking request for it!", "11:20 AM", isFromMe = false)
+        ),
+        "c_own_2" to listOf(
+            ChatMessage("om4", "Salma El-Sayed", "I have submitted a booking request for the Maadi Studio.", "Yesterday", isFromMe = false)
         )
     )
 

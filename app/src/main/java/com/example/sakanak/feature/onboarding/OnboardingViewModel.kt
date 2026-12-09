@@ -32,14 +32,9 @@ class OnboardingViewModel(
         _uiState.update { it.copy(currentPage = page) }
     }
 
-    fun selectRole(role: UserRole) {
-        _uiState.update { it.copy(selectedRole = role) }
-    }
-
     fun completeOnboarding(onSuccess: () -> Unit) {
         viewModelScope.launch {
             userPreferencesRepository.setOnboardingCompleted(true)
-            userPreferencesRepository.saveRole(_uiState.value.selectedRole.name)
             _uiState.update { it.copy(isCompleted = true) }
             onSuccess()
         }

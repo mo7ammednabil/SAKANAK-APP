@@ -4,11 +4,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,17 +51,18 @@ fun SakanakButton(
     modifier: Modifier = Modifier,
     showArrow: Boolean = false,
     enabled: Boolean = true,
+    isLoading: Boolean = false,
     containerColor: Color = SakanakColors.PrimaryDark,
     contentColor: Color = Color.White
 ) {
     val debouncedClick = rememberDebouncedClick(onClick = onClick)
 
     Button(
-        onClick = debouncedClick,
+        onClick = if (isLoading) { {} } else debouncedClick,
         modifier = modifier
             .fillMaxWidth()
             .height(SakanakDimens.ButtonHeight),
-        enabled = enabled,
+        enabled = enabled && !isLoading,
         shape = SakanakComponentShapes.Button,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -68,24 +71,32 @@ fun SakanakButton(
             disabledContentColor = contentColor.copy(alpha = 0.6f)
         )
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = contentColor
-                )
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                color = contentColor,
+                strokeWidth = 2.5.dp
             )
-            if (showArrow) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = contentColor
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = contentColor
+                    )
                 )
+                if (showArrow) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = contentColor
+                    )
+                }
             }
         }
     }

@@ -26,13 +26,15 @@ class StudentHomeViewModel(
             combine(
                 studentRepository.getStudentProfile(),
                 studentRepository.getRecommendedProperties(),
-                studentRepository.getRecentlyAddedProperties()
-            ) { profile, recommended, recentlyAdded ->
+                studentRepository.getRecentlyAddedProperties(),
+                studentRepository.getNotifications()
+            ) { profile, recommended, recentlyAdded, notifications ->
                 StudentHomeUiState(
                     profile = profile,
                     recommendedProperties = recommended,
                     recentlyAddedProperties = recentlyAdded,
-                    searchQuery = _uiState.value.searchQuery
+                    searchQuery = _uiState.value.searchQuery,
+                    hasUnreadNotifications = notifications.any { !it.isRead }
                 )
             }.collect { state ->
                 _uiState.value = state

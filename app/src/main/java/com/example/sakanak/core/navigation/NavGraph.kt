@@ -2,9 +2,12 @@ package com.example.sakanak.core.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -12,10 +15,19 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.sakanak.core.common.Constants
 import com.example.sakanak.core.datastore.UserPreferencesRepository
+import com.example.sakanak.core.di.NetworkModule
 import com.example.sakanak.core.di.StudentViewModelFactory
+import com.example.sakanak.data.mock.SharedMockDataSource
+import com.example.sakanak.data.remote.datasource.RemoteDataSource
 import com.example.sakanak.data.repository.OwnerRepositoryImpl
 import com.example.sakanak.data.repository.StudentRepositoryImpl
+import com.example.sakanak.data.repository.UserRepositoryImpl
+import com.example.sakanak.domain.model.UserRole
+import kotlinx.coroutines.launch
+import com.example.sakanak.feature.auth.confirmemail.ConfirmEmailScreen
+import com.example.sakanak.feature.auth.confirmemail.ConfirmEmailViewModel
 import com.example.sakanak.feature.auth.forgotpassword.ForgotPasswordScreen
 import com.example.sakanak.feature.auth.forgotpassword.ForgotPasswordViewModel
 import com.example.sakanak.feature.auth.login.LoginScreen
@@ -37,6 +49,8 @@ import com.example.sakanak.feature.student.community.CommunityScreen
 import com.example.sakanak.feature.student.community.CommunityViewModel
 import com.example.sakanak.feature.student.explore.ExploreScreen
 import com.example.sakanak.feature.student.explore.ExploreViewModel
+import com.example.sakanak.feature.student.favorites.FavoritesScreen
+import com.example.sakanak.feature.student.favorites.FavoritesViewModel
 import com.example.sakanak.feature.student.home.StudentHomeViewModel
 import com.example.sakanak.feature.student.notifications.NotificationsScreen
 import com.example.sakanak.feature.student.notifications.NotificationsViewModel
@@ -71,9 +85,18 @@ fun NavGraph(
     navController: NavHostController = rememberNavController()
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val userPreferencesRepository = remember { UserPreferencesRepository(context) }
-    val studentRepository = remember { StudentRepositoryImpl() }
-    val ownerRepository = remember { OwnerRepositoryImpl() }
+    val sharedMockDataSource = remember { SharedMockDataSource() }
+    val studentRepository = remember { StudentRepositoryImpl(sharedMockDataSource) }
+    val ownerRepository = remember { OwnerRepositoryImpl(sharedMockDataSource) }
+    val userRepository = remember {
+        UserRepositoryImpl(
+            remoteDataSource = if (Constants.USE_MOCK_DATA) null else RemoteDataSource(NetworkModule.apiService)
+        )
+    }
+    fun routeForRole(role: UserRole): String =
+        if (role == UserRole.PROPERTY_OWNER) Screen.OwnerHome.route else Screen.StudentHome.route
 
     NavHost(
         navController = navController,
@@ -81,7 +104,13 @@ fun NavGraph(
         modifier = modifier
     ) {
         composable(Screen.Splash.route) {
-            val splashViewModel = SplashViewModel(userPreferencesRepository)
+            val splashViewModel: SplashViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                        SplashViewModel(userPreferencesRepository) as T
+                }
+            )
             SplashScreen(
                 viewModel = splashViewModel,
                 onNavigateToOnboarding = {
@@ -94,7 +123,13 @@ fun NavGraph(
         }
 
         composable(Screen.Onboarding.route) {
-            val onboardingViewModel = OnboardingViewModel(userPreferencesRepository)
+            val onboardingViewModel: OnboardingViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                        OnboardingViewModel(userPreferencesRepository) as T
+                }
+            )
             OnboardingScreen(
                 viewModel = onboardingViewModel,
                 onNavigateToLogin = {
@@ -104,7 +139,13 @@ fun NavGraph(
         }
 
         composable(Screen.Login.route) {
-            val loginViewModel: LoginViewModel = viewModel()
+            val loginViewModel: LoginViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                        LoginViewModel(userRepository, userPreferencesRepository) as T
+                }
+            )
             LoginScreen(
                 viewModel = loginViewModel,
                 onNavigateToSignup = {
@@ -113,21 +154,59 @@ fun NavGraph(
                 onNavigateToForgotPassword = {
                     navController.safeNavigate(Screen.ForgotPassword.route)
                 },
-                onLoginSuccess = {
-                    navController.safeNavigate(Screen.StudentHome.route, popUpToRoute = Screen.Login.route)
+                onLoginSuccess = { role ->
+                    navController.safeNavigate(routeForRole(role), popUpToRoute = Screen.Login.route)
+                },
+                onNavigateToConfirmEmail = { unverifiedEmail ->
+                    navController.navigate(Screen.ConfirmEmail.createRoute(unverifiedEmail))
                 }
             )
         }
 
         composable(Screen.Signup.route) {
-            val signupViewModel: SignupViewModel = viewModel()
+            val signupViewModel: SignupViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                        SignupViewModel(userRepository, userPreferencesRepository) as T
+                }
+            )
             SignupScreen(
                 viewModel = signupViewModel,
                 onNavigateToLogin = {
                     navController.safePopBackStack()
                 },
-                onSignupSuccess = {
-                    navController.safeNavigate(Screen.StudentHome.route, popUpToRoute = Screen.Signup.route)
+                onSignupSuccess = { email ->
+                    navController.navigate(Screen.ConfirmEmail.createRoute(email)) {
+                        popUpTo(Screen.Signup.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Screen.ConfirmEmail.route,
+            arguments = listOf(navArgument("email") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val emailArg = backStackEntry.arguments?.getString("email") ?: ""
+            val confirmEmailViewModel: ConfirmEmailViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                        ConfirmEmailViewModel(
+                            initialEmail = emailArg,
+                            userRepository = userRepository,
+                            userPreferencesRepository = userPreferencesRepository
+                        ) as T
+                }
+            )
+            ConfirmEmailScreen(
+                viewModel = confirmEmailViewModel,
+                onVerificationSuccess = { role ->
+                    navController.safeNavigate(routeForRole(role), popUpToRoute = Screen.Login.route)
+                },
+                onNavigateToLogin = {
+                    navController.safeNavigate(Screen.Login.route, popUpToRoute = Screen.Login.route)
                 }
             )
         }
@@ -264,7 +343,14 @@ fun NavGraph(
                 onNavigateToRoute = { route -> navController.safeNavigate(route) },
                 onNavigateBack = { navController.safePopBackStack() },
                 onNavigateToProfile = { navController.safeNavigate(Screen.Profile.route) },
-                onActionClick = { }
+                onActionClick = { item ->
+                    when (item.iconType) {
+                        "booking_approved" -> navController.safeNavigate(Screen.Bookings.route)
+                        "group_invite" -> navController.safeNavigate(Screen.Community.route)
+                        "message" -> navController.safeNavigate(Screen.Chats.route)
+                        else -> navController.safeNavigate(Screen.Explore.route)
+                    }
+                }
             )
         }
 
@@ -277,22 +363,31 @@ fun NavGraph(
                 onNavigateToRoute = { route -> navController.safeNavigate(route) },
                 onNavigateToNotifications = { navController.safeNavigate(Screen.Notifications.route) },
                 onNavigateToBookings = { navController.safeNavigate(Screen.Bookings.route) },
-                onNavigateToFavorites = { navController.safeNavigate(Screen.Explore.route) },
+                onNavigateToFavorites = { navController.safeNavigate(Screen.Favorites.route) },
                 onNavigateToLogin = {
-                    navController.safeNavigate(Screen.Login.route, popUpToRoute = Screen.Profile.route)
+                    coroutineScope.launch {
+                        userPreferencesRepository.clearSession()
+                        NetworkModule.setAuthToken(null)
+                    }
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 },
                 onSwitchToOwner = {
-                    navController.safeNavigate(Screen.OwnerHome.route)
+                    coroutineScope.launch { userPreferencesRepository.saveRole(UserRole.PROPERTY_OWNER.name) }
+                    navController.safeNavigate(Screen.OwnerHome.route, popUpToRoute = Screen.StudentHome.route)
                 }
             )
         }
 
         composable(Screen.Favorites.route) {
-            val exploreViewModel: ExploreViewModel = viewModel(
+            val favoritesViewModel: FavoritesViewModel = viewModel(
                 factory = StudentViewModelFactory(studentRepository)
             )
-            ExploreScreen(
-                viewModel = exploreViewModel,
+            FavoritesScreen(
+                viewModel = favoritesViewModel,
+                onNavigateBack = { navController.safePopBackStack() },
                 onNavigateToRoute = { route -> navController.safeNavigate(route) },
                 onNavigateToPropertyDetails = { id ->
                     navController.navigate(Screen.PropertyDetails.createRoute(id))
@@ -306,10 +401,18 @@ fun NavGraph(
             OwnerHomeScreen(
                 ownerRepository = ownerRepository,
                 onNavigateToStudentHome = {
-                    navController.safeNavigate(Screen.StudentHome.route)
+                    coroutineScope.launch { userPreferencesRepository.saveRole(UserRole.STUDENT.name) }
+                    navController.safeNavigate(Screen.StudentHome.route, popUpToRoute = Screen.OwnerHome.route)
                 },
                 onNavigateToLogin = {
-                    navController.safeNavigate(Screen.Login.route, popUpToRoute = Screen.OwnerHome.route)
+                    coroutineScope.launch {
+                        userPreferencesRepository.clearSession()
+                        NetworkModule.setAuthToken(null)
+                    }
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
             )
         }

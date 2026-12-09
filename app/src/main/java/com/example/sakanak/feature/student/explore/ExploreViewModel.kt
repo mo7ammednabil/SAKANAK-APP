@@ -77,6 +77,10 @@ class ExploreViewModel(
             val count = calculateActiveFilters(filterOptions)
             it.copy(
                 filterOptions = filterOptions,
+                selectedAreaFilter = filterOptions.area,
+                selectedMaxPriceFilter = filterOptions.maxPriceEgp,
+                requiresAcFilter = filterOptions.requiresAc,
+                requiresWifiFilter = filterOptions.requiresWifi,
                 activeFilterCount = count,
                 isFilterSheetVisible = false
             )

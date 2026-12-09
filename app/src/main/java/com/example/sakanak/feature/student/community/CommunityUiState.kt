@@ -6,5 +6,7 @@ data class CommunityUiState(
     val groups: List<RoommateGroup> = emptyList(),
     val searchQuery: String = "",
     val selectedFilter: String = "All Groups",
-    val isLoading: Boolean = false
+    val isCreateDialogVisible: Boolean = false,
+    val actionMessage: String? = null,
+    val errorMessage: String? = null
 )

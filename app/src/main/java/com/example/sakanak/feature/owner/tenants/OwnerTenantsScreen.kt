@@ -166,11 +166,23 @@ fun TenantCardItem(tenant: TenantInfo) {
                     }
                 }
 
-                SakanakBadge(
-                    text = "• Active",
-                    containerColor = SakanakColors.SecondaryLight,
-                    contentColor = SakanakColors.Secondary
-                )
+                when (tenant.status) {
+                    com.example.sakanak.domain.model.TenantStatus.ACTIVE -> SakanakBadge(
+                        text = "• Active",
+                        containerColor = SakanakColors.SecondaryLight,
+                        contentColor = SakanakColors.Secondary
+                    )
+                    com.example.sakanak.domain.model.TenantStatus.PENDING_MOVE_IN -> SakanakBadge(
+                        text = "• Pending Move-In",
+                        containerColor = SakanakColors.WarningLight,
+                        contentColor = SakanakColors.Warning
+                    )
+                    com.example.sakanak.domain.model.TenantStatus.MOVED_OUT -> SakanakBadge(
+                        text = "• Moved Out",
+                        containerColor = SakanakColors.SurfaceSecondary,
+                        contentColor = SakanakColors.TextSecondary
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))

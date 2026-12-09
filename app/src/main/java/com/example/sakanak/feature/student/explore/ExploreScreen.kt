@@ -21,8 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
@@ -187,7 +187,7 @@ fun ExploreScreen(
                 }
             }
 
-            // Controls sub-bar (Sort dropdown, count text, List/Map view toggle)
+            // Controls sub-bar (count text & view toggle)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -195,27 +195,12 @@ fun ExploreScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    modifier = Modifier.border(1.dp, SakanakColors.Border, RoundedCornerShape(20.dp))
-                ) {
-                    Text(
-                        text = "⇅ Recommended",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = SakanakColors.TextPrimary,
-                            fontSize = 11.sp
-                        ),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-
                 Text(
                     text = "${uiState.properties.size} verified stays",
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = SakanakColors.TextSecondary,
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 )
 
@@ -231,55 +216,15 @@ fun ExploreScreen(
                                 RoundedCornerShape(18.dp)
                             )
                             .clickable { viewModel.setViewMode(ExploreViewMode.LIST) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Filled.FormatListBulleted,
-                                contentDescription = "List",
-                                tint = if (uiState.viewMode == ExploreViewMode.LIST) Color.White else SakanakColors.TextSecondary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "List",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (uiState.viewMode == ExploreViewMode.LIST) Color.White else SakanakColors.TextSecondary,
-                                    fontSize = 11.sp
-                                )
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (uiState.viewMode == ExploreViewMode.MAP) SakanakColors.PrimaryDark else Color.Transparent,
-                                RoundedCornerShape(18.dp)
-                            )
-                            .clickable { viewModel.setViewMode(ExploreViewMode.MAP) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Filled.Map,
-                                contentDescription = "Map",
-                                tint = if (uiState.viewMode == ExploreViewMode.MAP) Color.White else SakanakColors.TextSecondary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Map",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (uiState.viewMode == ExploreViewMode.MAP) Color.White else SakanakColors.TextSecondary,
-                                    fontSize = 11.sp
-                                )
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
+                            contentDescription = "List View",
+                            tint = if (uiState.viewMode == ExploreViewMode.LIST) Color.White else SakanakColors.TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -388,7 +333,9 @@ fun ExploreScreen(
     if (uiState.isFilterSheetVisible) {
         ModalBottomSheet(
             onDismissRequest = { viewModel.toggleFilterSheet(false) },
-            sheetState = sheetState
+            sheetState = sheetState,
+            containerColor = SakanakColors.BackgroundMain,
+            contentColor = SakanakColors.TextPrimary
         ) {
             FilterBottomSheetContent(
                 currentFilters = uiState.filterOptions,
@@ -477,7 +424,14 @@ fun FilterBottomSheetContent(
                     fontSize = 20.sp
                 )
             )
-            TextButton(onClick = onClear) {
+            TextButton(onClick = {
+                maxPrice = 5000
+                selectedRoomType = "Any"
+                reqAc = false
+                reqWifi = false
+                reqFurnished = false
+                onClear()
+            }) {
                 Text("Reset All", color = SakanakColors.Error)
             }
         }
@@ -581,7 +535,7 @@ fun FilterBottomSheetContent(
             text = "Apply Filters",
             onClick = {
                 onApply(
-                    FilterOptions(
+                    currentFilters.copy(
                         maxPriceEgp = maxPrice,
                         roomType = if (selectedRoomType == "Any") null else selectedRoomType,
                         requiresAc = reqAc,

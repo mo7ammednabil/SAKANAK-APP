@@ -3,6 +3,9 @@ package com.example.sakanak.data.repository
 import com.example.sakanak.domain.model.AddPropertyFormState
 import com.example.sakanak.domain.model.BedStatus
 import com.example.sakanak.domain.model.BookingRequestStatus
+import com.example.sakanak.domain.model.TenantStatus
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -125,5 +128,120 @@ class OwnerRepositoryTest {
         val addedProp = properties.find { it.id == newId }
         assertNotNull(addedProp)
         assertEquals("New Sunset Apartment", addedProp?.title)
+    }
+
+    @Test
+    fun approveBookingRequest_failsWhenTargetBedIsAlreadyPendingOrOccupied() = runTest {
+        // Approve req_1 for p1 / bed_b -> bed_b becomes PENDING
+        val firstResult = repository.approveBookingRequest("req_1")
+        assertTrue(firstResult.isSuccess)
+
+        // Confirm move-in -> bed_b becomes OCCUPIED
+        val moveInResult = repository.confirmRentalAgreementAndMoveIn("p1", "r1", "bed_b")
+        assertTrue(moveInResult.isSuccess)
+
+        // Attempt to approve an already-approved or occupied bed request fails
+        val secondResult = repository.approveBookingRequest("req_1")
+        assertTrue(secondResult.isFailure)
+    }
+
+    @Test
+    fun confirmRentalAgreementAndMoveIn_failsOnAvailableBed() = runTest {
+        val prop = repository.getPropertyDetails("p1").first()
+        val availableBed = prop?.rooms?.flatMap { it.beds }?.first { it.status == BedStatus.AVAILABLE }
+        assertNotNull(availableBed)
+
+        val result = repository.confirmRentalAgreementAndMoveIn("p1", "r1", availableBed!!.id)
+        assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun confirmRentalAgreementAndMoveIn_failsOnInvalidRoomIdWithoutFallback() = runTest {
+        // bed_c is PENDING in r2, but passing wrong roomId "r1" must fail strictly
+        val result = repository.confirmRentalAgreementAndMoveIn("p1", "r1", "bed_c")
+        assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun confirmMoveOut_updatesTenantStatusToMovedOut() = runTest {
+        val prop = repository.getPropertyDetails("p1").first()
+        val occupiedBed = prop?.rooms?.flatMap { it.beds }?.first { it.status == BedStatus.OCCUPIED }
+        assertNotNull(occupiedBed)
+        val tenantId = occupiedBed?.tenant?.id
+        assertNotNull(tenantId)
+
+        val result = repository.confirmMoveOut("p1", "r1", occupiedBed!!.id)
+        assertTrue(result.isSuccess)
+
+        val tenants = repository.getTenants().first()
+        val updatedTenant = tenants.find { it.id == tenantId }
+        assertEquals(TenantStatus.MOVED_OUT, updatedTenant?.status)
+    }
+
+    @Test
+    fun rejectBookingRequest_synchronizesDashboardPendingRequestsCount() = runTest {
+        val statsBefore = repository.getDashboardStats().first()
+        val pendingReq = repository.getBookingRequests().first().first { it.status == BookingRequestStatus.PENDING }
+
+        val result = repository.rejectBookingRequest(pendingReq.id)
+        assertTrue(result.isSuccess)
+
+        val statsAfter = repository.getDashboardStats().first()
+        assertEquals(statsBefore.pendingRequestsCount - 1, statsAfter.pendingRequestsCount)
+    }
+
+    @Test
+    fun concurrentApproveBookingRequest_preventsDuplicateBedAssignment() = runTest {
+        val results = listOf(
+            async { repository.approveBookingRequest("req_1") },
+            async { repository.approveBookingRequest("req_1") }
+        ).awaitAll()
+
+        assertEquals(1, results.count { it.isSuccess })
+        assertEquals(1, results.count { it.isFailure })
+    }
+
+    @Test
+    fun addProperty_generatesDynamicRoomsAndBedsFromInput() = runTest {
+        val formState = AddPropertyFormState(
+            title = "3BR Zamalek Flat",
+            monthlyPriceEgp = "6000",
+            universityProximity = "Cairo University",
+            areaDistrict = "Zamalek, Cairo",
+            address = "10 Brazil St",
+            bedroomsCount = 3,
+            totalBedsCount = 5,
+            bathroomsCount = 2
+        )
+
+        val result = repository.addProperty(formState)
+        assertTrue(result.isSuccess)
+
+        val addedProp = repository.getPropertyDetails(result.getOrThrow()).first()
+        assertNotNull(addedProp)
+        assertEquals(3, addedProp?.rooms?.size)
+        assertEquals(5, addedProp?.totalBedsCount)
+        assertEquals(5, addedProp?.availableBedsCount)
+    }
+
+    @Test
+    fun addProperty_rejectsIncompleteProperty() = runTest {
+        val invalidForm = AddPropertyFormState(title = "", monthlyPriceEgp = "0")
+        val result = repository.addProperty(invalidForm)
+        assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun deleteAndRestoreOwnerNotification_removesAndRestoresNotification() = runTest {
+        val initialList = repository.getOwnerNotifications().first()
+        val targetItem = initialList.first()
+
+        repository.deleteNotification(targetItem.id)
+        val afterDelete = repository.getOwnerNotifications().first()
+        assertTrue(afterDelete.none { it.id == targetItem.id })
+
+        repository.restoreNotification(targetItem, 0)
+        val afterRestore = repository.getOwnerNotifications().first()
+        assertTrue(afterRestore.any { it.id == targetItem.id })
     }
 }

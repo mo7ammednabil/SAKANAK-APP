@@ -21,11 +21,30 @@ interface StudentRepository {
     fun searchAndFilterProperties(query: String, filter: FilterOptions): Flow<List<Property>>
 
     fun getBookings(): Flow<List<Booking>>
+    suspend fun submitBookingRequest(
+        propertyId: String,
+        bedId: String,
+        moveInDate: String = "Sep 1, 2025",
+        durationMonths: Int = 9
+    ): Result<String>
     fun getRoommateGroups(): Flow<List<RoommateGroup>>
+    suspend fun createRoommateGroup(
+        title: String,
+        area: String,
+        university: String,
+        priceEgp: Int,
+        description: String,
+        maxMembers: Int
+    ): Result<Unit>
+    suspend fun joinRoommateGroup(groupId: String): Result<Unit>
     fun getChats(): Flow<List<ChatItem>>
     fun getChatMessages(chatId: String): Flow<List<ChatMessage>>
+    suspend fun sendMessage(chatId: String, text: String): Result<Unit>
     fun getNotifications(): Flow<List<NotificationItem>>
     suspend fun markAllNotificationsAsRead()
     suspend fun markNotificationAsRead(id: String)
+    suspend fun deleteNotification(id: String)
+    suspend fun restoreNotification(notification: NotificationItem, index: Int)
     fun getStudentProfile(): Flow<StudentProfile>
+    suspend fun updateStudentProfile(profile: StudentProfile)
 }

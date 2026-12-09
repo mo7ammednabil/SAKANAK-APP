@@ -10,7 +10,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -68,5 +70,64 @@ class AddPropertyViewModelTest {
 
         assertTrue(viewModel.uiState.value.isSuccess)
         assertNotNull(viewModel.uiState.value.createdPropertyId)
+    }
+
+    @Test
+    fun nextStep_blocksAdvancingWhenStep1IsInvalid() {
+        viewModel.nextStep()
+        assertEquals(1, viewModel.uiState.value.formState.currentStep)
+        assertNotNull(viewModel.uiState.value.errorMessage)
+
+        viewModel.updateTitle("Valid Title")
+        viewModel.updatePrice("0")
+        viewModel.nextStep()
+        assertEquals(1, viewModel.uiState.value.formState.currentStep)
+        assertNotNull(viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun multiStepNavigation_preservesEnteredFormDataAcrossAllSixSteps() = runTest {
+        viewModel.updateTitle("Maadi 3BR Student Flat")
+        viewModel.updatePrice("5400")
+        viewModel.nextStep()
+        assertEquals(2, viewModel.uiState.value.formState.currentStep)
+
+        viewModel.updateArea("Maadi, Cairo")
+        viewModel.updateAddress("15 Road 9, Maadi")
+        viewModel.nextStep()
+        assertEquals(3, viewModel.uiState.value.formState.currentStep)
+
+        viewModel.updateBedroomsCount(3)
+        viewModel.updateTotalBedsCount(5)
+        viewModel.nextStep()
+        assertEquals(4, viewModel.uiState.value.formState.currentStep)
+
+        viewModel.toggleAmenity("Kitchen")
+        viewModel.nextStep()
+        assertEquals(5, viewModel.uiState.value.formState.currentStep)
+
+        viewModel.addCustomHouseRule("No loud music after 10 PM")
+        viewModel.nextStep()
+        assertEquals(6, viewModel.uiState.value.formState.currentStep)
+
+        viewModel.previousStep()
+        assertEquals(5, viewModel.uiState.value.formState.currentStep)
+        viewModel.nextStep()
+        assertEquals(6, viewModel.uiState.value.formState.currentStep)
+
+        val form = viewModel.uiState.value.formState
+        assertEquals("Maadi 3BR Student Flat", form.title)
+        assertEquals("5400", form.monthlyPriceEgp)
+        assertEquals(3, form.bedroomsCount)
+        assertEquals(5, form.totalBedsCount)
+        assertTrue(form.amenities.contains("Kitchen"))
+        assertTrue(form.houseRules.contains("No loud music after 10 PM"))
+        assertNull(viewModel.uiState.value.errorMessage)
+
+        viewModel.submitProperty()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isSuccess)
+        assertFalse(viewModel.uiState.value.isSubmitting)
     }
 }

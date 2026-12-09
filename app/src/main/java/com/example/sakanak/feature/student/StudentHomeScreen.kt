@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sakanak.R
+import com.example.sakanak.core.common.formatPrice
 import com.example.sakanak.domain.model.Property
 import com.example.sakanak.feature.student.home.StudentHomeViewModel
 import com.example.sakanak.ui.components.PropertyCard
@@ -73,6 +74,7 @@ fun StudentHomeScreen(
             StudentTopAppBar(
                 title = "SAKANAK",
                 subtitle = "Home",
+                hasUnreadNotifications = uiState.hasUnreadNotifications,
                 onNotificationClick = onNavigateToNotifications,
                 onProfileClick = onNavigateToProfile
             )
@@ -127,13 +129,6 @@ fun StudentHomeScreen(
                         )
                     }
                 }
-
-                SakanakBadge(
-                    text = "Verified",
-                    icon = Icons.Filled.CheckCircle,
-                    containerColor = SakanakColors.SecondaryLight,
-                    contentColor = SakanakColors.Secondary
-                )
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -374,7 +369,7 @@ fun RecentlyAddedCard(
                     )
 
                     SakanakBadge(
-                        text = "Available",
+                        text = property.badgeText ?: "Available",
                         containerColor = SakanakColors.SecondaryLight,
                         contentColor = SakanakColors.Secondary
                     )
@@ -392,8 +387,15 @@ fun RecentlyAddedCard(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
+                val features = buildList {
+                    add("${property.bedroomsCount} Bedroom")
+                    add("${property.bedsCount} Beds")
+                    if (property.hasWifi) add("Wi-Fi")
+                    if (property.hasAc) add("AC")
+                }.joinToString(" • ")
+
                 Text(
-                    text = "${property.bedroomsCount} Bedroom • ${property.bedsCount} Beds • Wi-Fi • AC",
+                    text = features,
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = SakanakColors.TextMuted,
                         fontSize = 11.sp
@@ -402,8 +404,4 @@ fun RecentlyAddedCard(
             }
         }
     }
-}
-
-private fun formatPrice(price: Int): String {
-    return String.format("%,d", price)
 }

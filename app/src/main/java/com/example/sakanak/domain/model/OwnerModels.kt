@@ -64,6 +64,7 @@ data class OwnerRoom(
 data class OwnerProperty(
     val id: String,
     val title: String,                 // e.g. "Dokki 2-Bedroom Apartment" / "Dokki Student Flat"
+    val description: String = "",       // e.g. "Spacious 2BR apartment for students"
     val priceEgp: Int,                 // e.g. 4500
     val status: OwnerPropertyStatus = OwnerPropertyStatus.ACTIVE,
     val isVerified: Boolean = true,
@@ -83,7 +84,10 @@ data class OwnerProperty(
     val amenities: List<String> = listOf("Wi-Fi", "AC", "Washing Machine", "Desk", "Kitchen"),
     val houseRules: List<String> = listOf("No smoking inside", "Quiet hours after 11 PM"),
     val images: List<String> = emptyList(),
-    val rooms: List<OwnerRoom> = emptyList()
+    val rooms: List<OwnerRoom> = emptyList(),
+    val latitude: Double? = 30.0444,
+    val longitude: Double? = 31.2357,
+    val liveLocationAddress: String? = "30.0444° N, 31.2357° E • Dokki, Giza"
 ) {
     val occupiedBedsCount: Int
         get() = rooms.flatMap { it.beds }.count { it.status == BedStatus.OCCUPIED }
@@ -105,7 +109,6 @@ data class OwnerBookingRequest(
     val studentAvatarUrl: String? = null,
     val university: String,            // e.g. "Cairo Univ"
     val major: String,                 // e.g. "Engineering"
-    val isVerified: Boolean = true,
     val propertyId: String,
     val propertyTitle: String,         // e.g. "Dokki 2BR"
     val roomName: String = "Room 1",
@@ -140,6 +143,7 @@ data class OwnerActivityItem(
 
 data class AddPropertyFormState(
     val title: String = "",
+    val description: String = "",
     val propertyType: String = "Apartment", // "Apartment" or "Shared Room"
     val monthlyPriceEgp: String = "4500",
     val universityProximity: String = "Cairo University (5 min walk)",
@@ -156,5 +160,9 @@ data class AddPropertyFormState(
     val amenities: List<String> = listOf("Wi-Fi", "AC", "Washing Machine", "Desk"),
     val houseRules: List<String> = listOf("No smoking", "Quiet hours after 11 PM"),
     val imageUrls: List<String> = emptyList(),
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val liveLocationAddress: String? = null,
+    val isLocationServicesEnabled: Boolean = true,
     val currentStep: Int = 1
 )

@@ -1,5 +1,6 @@
 package com.example.sakanak.core.network
 
+import com.example.sakanak.core.common.Constants
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -7,11 +8,16 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    private const val BASE_URL = "https://api.sakanak.com/v1/"
-
-    fun createOkHttpClient(authInterceptor: AuthInterceptor = AuthInterceptor()): OkHttpClient {
+    fun createOkHttpClient(
+        authInterceptor: AuthInterceptor = AuthInterceptor(),
+        enableDebugLogging: Boolean = false
+    ): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = if (enableDebugLogging) {
+                HttpLoggingInterceptor.Level.BODY
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
         }
 
         return OkHttpClient.Builder()
@@ -25,7 +31,7 @@ object RetrofitClient {
 
     fun createApiService(okHttpClient: OkHttpClient = createOkHttpClient()): ApiService {
         return Retrofit.Builder()
-            .baseUrl(BASE_URL)
+            .baseUrl(Constants.BASE_URL)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()

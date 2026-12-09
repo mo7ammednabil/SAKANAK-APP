@@ -7,6 +7,7 @@ import com.example.sakanak.feature.student.bookings.BookingsViewModel
 import com.example.sakanak.feature.student.chats.ChatsViewModel
 import com.example.sakanak.feature.student.community.CommunityViewModel
 import com.example.sakanak.feature.student.explore.ExploreViewModel
+import com.example.sakanak.feature.student.favorites.FavoritesViewModel
 import com.example.sakanak.feature.student.home.StudentHomeViewModel
 import com.example.sakanak.feature.student.notifications.NotificationsViewModel
 import com.example.sakanak.feature.student.profile.ProfileViewModel
@@ -44,6 +45,9 @@ class StudentViewModelFactory(
             }
             modelClass.isAssignableFrom(ProfileViewModel::class.java) -> {
                 ProfileViewModel(repository) as T
+            }
+            modelClass.isAssignableFrom(FavoritesViewModel::class.java) -> {
+                FavoritesViewModel(repository) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

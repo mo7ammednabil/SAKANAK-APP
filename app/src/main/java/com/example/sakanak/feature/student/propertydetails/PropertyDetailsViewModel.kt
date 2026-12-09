@@ -25,10 +25,13 @@ class PropertyDetailsViewModel(
     private fun loadPropertyDetails() {
         viewModelScope.launch {
             studentRepository.getPropertyById(propertyId).collect { prop ->
-                _uiState.update {
-                    it.copy(
+                _uiState.update { current ->
+                    val preservedBed = current.selectedBed?.let { sel ->
+                        prop?.availableBeds?.find { it.id == sel.id && !it.isOccupied }
+                    } ?: prop?.availableBeds?.firstOrNull { bed -> !bed.isOccupied }
+                    current.copy(
                         property = prop,
-                        selectedBed = prop?.availableBeds?.firstOrNull { bed -> !bed.isOccupied }
+                        selectedBed = preservedBed
                     )
                 }
             }
@@ -49,13 +52,33 @@ class PropertyDetailsViewModel(
     }
 
     fun sendBookingRequest() {
-        // Backend requirement: Do NOT fake backend success or fake navigate.
-        // Show clean UI state message indicating request is ready for owner approval.
-        _uiState.update {
-            it.copy(
-                isRequestSubmitted = true,
-                requestMessage = "Booking request submitted! Owner approval is required to confirm."
+        val currentProp = _uiState.value.property ?: return
+        val selectedBed = _uiState.value.selectedBed ?: run {
+            _uiState.update {
+                it.copy(requestMessage = "Please select an available bed first.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            val result = studentRepository.submitBookingRequest(
+                propertyId = currentProp.id,
+                bedId = selectedBed.id
             )
+            result.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        isRequestSubmitted = true,
+                        requestMessage = "Booking request submitted! Owner approval is required to confirm."
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isRequestSubmitted = false,
+                        requestMessage = err.message ?: "Unable to submit booking request."
+                    )
+                }
+            }
         }
     }
 }

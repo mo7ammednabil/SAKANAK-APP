@@ -16,5 +16,8 @@ data class Booking(
     val durationMonths: Int,         // e.g. 9
     val imageUrl: String? = null,
     val ownerPhone: String? = null,
-    val canCallOrChat: Boolean = false
+    val canCallOrChat: Boolean = false,
+    val bedId: String? = null,
+    val roomId: String? = null,
+    val chatId: String? = null
 )

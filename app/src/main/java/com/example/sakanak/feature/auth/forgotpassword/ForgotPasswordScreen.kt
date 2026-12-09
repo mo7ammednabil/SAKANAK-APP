@@ -178,12 +178,24 @@ fun ForgotPasswordScreen(
                     )
                 }
 
+                if (uiState.isSuccess) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Local demo mode: email delivery is unavailable until backend integration.",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = SakanakColors.Secondary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(20.dp))
 
                 SakanakButton(
                     text = "Send Reset Code",
                     showArrow = true,
-                    onClick = { viewModel.sendResetCode(onResetCodeSent) }
+                    onClick = { viewModel.sendResetCode() }
                 )
             }
         }

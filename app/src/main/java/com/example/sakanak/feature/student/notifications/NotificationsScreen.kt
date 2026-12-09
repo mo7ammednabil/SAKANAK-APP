@@ -1,5 +1,6 @@
 package com.example.sakanak.feature.student.notifications
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,10 +25,10 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -35,26 +36,35 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sakanak.domain.model.NotificationGroupHeader
 import com.example.sakanak.domain.model.NotificationItem
-import com.example.sakanak.ui.components.SakanakBadge
 import com.example.sakanak.ui.components.StudentBottomNavBar
 import com.example.sakanak.ui.components.StudentTopAppBar
 import com.example.sakanak.ui.theme.SakanakColors
 import com.example.sakanak.ui.theme.SakanakDimens
+import kotlinx.coroutines.launch
 
 @Composable
 fun NotificationsScreen(
@@ -66,14 +76,33 @@ fun NotificationsScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val onDeleteNotification: (NotificationItem) -> Unit = { item ->
+        viewModel.deleteNotification(item)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = "تم حذف الإشعار",
+                actionLabel = "تراجع",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.undoDeleteNotification()
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             StudentTopAppBar(
                 title = "SAKANAK",
                 subtitle = "Notifications",
                 showBackButton = true,
+                hasUnreadNotifications = uiState.unreadCount > 0,
                 onBackClick = onNavigateBack,
                 onProfileClick = onNavigateToProfile
             )
@@ -186,6 +215,30 @@ fun NotificationsScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            if (uiState.notifications.isEmpty()) {
+                Spacer(modifier = Modifier.height(32.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, SakanakColors.Border)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "لا توجد إشعارات حالياً",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = SakanakColors.TextSecondary
+                            )
+                        )
+                    }
+                }
+            }
+
             // TODAY Section
             val todayItems = uiState.notifications.filter { it.groupHeader == NotificationGroupHeader.TODAY }
             if (todayItems.isNotEmpty()) {
@@ -200,13 +253,56 @@ fun NotificationsScreen(
                 )
 
                 todayItems.forEach { item ->
-                    NotificationCardItem(
-                        item = item,
-                        onClick = {
-                            viewModel.markAsRead(item.id)
-                            onActionClick(item)
+                    key(item.id) {
+                        val dismissState = rememberSwipeToDismissBoxState()
+
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            onDismiss = { dismissValue ->
+                                if ((dismissValue == SwipeToDismissBoxValue.StartToEnd) || (dismissValue == SwipeToDismissBoxValue.EndToStart)) {
+                                    onDeleteNotification(item)
+                                }
+                            },
+                            backgroundContent = {
+                                val isDismissing = dismissState.targetValue != SwipeToDismissBoxValue.Settled
+                                val backgroundColor = if (isDismissing) SakanakColors.Error else Color.Transparent
+                                val alignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(backgroundColor)
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = alignment
+                                ) {
+                                    if (isDismissing) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Delete",
+                                                tint = Color.White
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "حذف",
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        ) {
+                            NotificationCardItem(
+                                item = item,
+                                onClick = {
+                                    viewModel.markAsRead(item.id)
+                                    onActionClick(item)
+                                }
+                            )
                         }
-                    )
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
                 }
             }
@@ -227,13 +323,56 @@ fun NotificationsScreen(
                 )
 
                 earlierItems.forEach { item ->
-                    NotificationCardItem(
-                        item = item,
-                        onClick = {
-                            viewModel.markAsRead(item.id)
-                            onActionClick(item)
+                    key(item.id) {
+                        val dismissState = rememberSwipeToDismissBoxState()
+
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            onDismiss = { dismissValue ->
+                                if ((dismissValue == SwipeToDismissBoxValue.StartToEnd) || (dismissValue == SwipeToDismissBoxValue.EndToStart)) {
+                                    onDeleteNotification(item)
+                                }
+                            },
+                            backgroundContent = {
+                                val isDismissing = dismissState.targetValue != SwipeToDismissBoxValue.Settled
+                                val backgroundColor = if (isDismissing) SakanakColors.Error else Color.Transparent
+                                val alignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(backgroundColor)
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = alignment
+                                ) {
+                                    if (isDismissing) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Delete",
+                                                tint = Color.White
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "حذف",
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        ) {
+                            NotificationCardItem(
+                                item = item,
+                                onClick = {
+                                    viewModel.markAsRead(item.id)
+                                    onActionClick(item)
+                                }
+                            )
                         }
-                    )
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
                 }
             }

@@ -76,6 +76,7 @@ fun OwnerDashboardScreen(
             OwnerTopAppBar(
                 title = "Dashboard",
                 subtitle = "SAKANAK",
+                hasUnreadNotifications = uiState.hasUnreadNotifications,
                 onNotificationClick = onNavigateToNotifications,
                 onProfileClick = onNavigateToProfile
             )
@@ -110,13 +111,7 @@ fun OwnerDashboardScreen(
                             fontSize = 22.sp
                         )
                     )
-                    Text(
-                        text = "Overview of properties & tenant requests",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = SakanakColors.TextSecondary,
-                            fontSize = 13.sp
-                        )
-                    )
+
                 }
 
                 Button(
@@ -225,12 +220,12 @@ fun OwnerDashboardScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SakanakBadge(
                                 text = "• ${uiState.stats.occupiedBeds} Occupied",
-                                containerColor = Color(0xFF1E4663),
+                                containerColor = SakanakColors.Primary,
                                 contentColor = SakanakColors.Secondary
                             )
                             SakanakBadge(
                                 text = "• ${uiState.stats.pendingBeds} Pending",
-                                containerColor = Color(0xFF1E4663),
+                                containerColor = SakanakColors.Primary,
                                 contentColor = SakanakColors.Warning
                             )
                         }
@@ -514,23 +509,13 @@ fun DashboardRequestCard(
                     Spacer(modifier = Modifier.width(12.dp))
 
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = request.studentName,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                )
+                        Text(
+                            text = request.studentName,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
                             )
-                            if (request.isVerified) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                SakanakBadge(
-                                    text = "✓",
-                                    containerColor = SakanakColors.SecondaryLight,
-                                    contentColor = SakanakColors.Secondary
-                                )
-                            }
-                        }
+                        )
                         Text(
                             text = "${request.university} • ${request.major}",
                             style = MaterialTheme.typography.bodySmall.copy(

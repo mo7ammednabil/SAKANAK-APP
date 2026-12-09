@@ -161,6 +161,28 @@ fun OwnerRequestsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            (uiState.actionMessage ?: uiState.errorMessage)?.let { msg ->
+                val isErr = uiState.errorMessage != null
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                        .background(
+                            if (isErr) SakanakColors.ErrorLight else SakanakColors.SecondaryLight,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = if (isErr) SakanakColors.Error else SakanakColors.Secondary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+            }
+
             // Request Cards List
             if (uiState.filteredRequests.isEmpty()) {
                 Card(
@@ -259,24 +281,14 @@ fun OwnerRequestCardItem(
                     Spacer(modifier = Modifier.width(12.dp))
 
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = request.studentName,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = SakanakColors.TextPrimary,
-                                    fontSize = 17.sp
-                                )
+                        Text(
+                            text = request.studentName,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = SakanakColors.TextPrimary,
+                                fontSize = 17.sp
                             )
-                            if (request.isVerified) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                SakanakBadge(
-                                    text = "✓",
-                                    containerColor = SakanakColors.SecondaryLight,
-                                    contentColor = SakanakColors.Secondary
-                                )
-                            }
-                        }
+                        )
                         Text(
                             text = "${request.university} • ${request.major}",
                             style = MaterialTheme.typography.bodySmall.copy(

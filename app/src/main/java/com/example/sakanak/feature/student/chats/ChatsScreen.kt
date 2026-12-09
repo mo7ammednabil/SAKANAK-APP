@@ -21,30 +21,30 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.sakanak.domain.model.ChatItem
-import com.example.sakanak.ui.components.SakanakBadge
+import com.example.sakanak.domain.model.ChatMessage
 import com.example.sakanak.ui.components.StudentBottomNavBar
 import com.example.sakanak.ui.components.StudentTopAppBar
 import com.example.sakanak.ui.theme.SakanakColors
@@ -60,13 +60,18 @@ fun ChatsScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(uiState.messages.size, uiState.isAiTyping) {
+        scrollState.animateScrollTo(scrollState.maxValue)
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             StudentTopAppBar(
-                title = "SAKANAK",
-                subtitle = "Chats",
+                title = "SAKANAK AI",
+                subtitle = "AI Support Chat",
                 onNotificationClick = onNavigateToNotifications,
                 onProfileClick = onNavigateToProfile
             )
@@ -83,35 +88,176 @@ fun ChatsScreen(
                 .fillMaxSize()
                 .background(SakanakColors.BackgroundMain)
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            // Search Input
+            // Header AI Info Card & Actions
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .border(SakanakDimens.BorderWidth, SakanakColors.Border, RoundedCornerShape(12.dp)),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = SakanakColors.PrimaryDark)
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp),
+                        .fillMaxWidth()
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = "Search",
-                        tint = SakanakColors.TextMuted,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (uiState.searchQuery.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SupportAgent,
+                            contentDescription = "SAKANAK AI Support",
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Search owners, roommates, or properties...",
+                                text = "دعم سكنك الذكي SAKANAK AI",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    fontSize = 15.sp
+                                )
+                            )
+                        }
+                        Text(
+                            text = "🤖 متصل 24/7 • إجابات فورية واستشارات سكنية",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 11.sp
+                            )
+                        )
+                    }
+
+                    IconButton(
+                        onClick = viewModel::clearChat
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = "Clear Chat",
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
+
+            // Quick Suggestion Chips
+            if (uiState.suggestedQuestions.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    uiState.suggestedQuestions.forEach { question ->
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            modifier = Modifier
+                                .border(1.dp, SakanakColors.Border, RoundedCornerShape(20.dp))
+                                .clickable { viewModel.sendSuggestedQuestion(question) }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = SakanakColors.Primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = question,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        color = SakanakColors.TextPrimary,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Chat Messages Area
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                uiState.messages.forEach { msg ->
+                    AiChatMessageBubble(message = msg)
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                if (uiState.isAiTyping) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = SakanakColors.Primary,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "🤖 مساعد سكنك الذكي يكتب الآن...",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = SakanakColors.TextMuted,
+                                fontSize = 12.sp
+                            )
+                        )
+                    }
+                }
+            }
+
+            // Input Field Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .border(SakanakDimens.BorderWidth, SakanakColors.Border, RoundedCornerShape(24.dp)),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = SakanakColors.SurfaceSecondary)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (uiState.currentMessageInput.isEmpty()) {
+                            Text(
+                                text = "اسأل مساعد سكنك الذكي...",
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     color = SakanakColors.TextMuted,
                                     fontSize = 13.sp
@@ -119,8 +265,8 @@ fun ChatsScreen(
                             )
                         }
                         BasicTextField(
-                            value = uiState.searchQuery,
-                            onValueChange = viewModel::onSearchQueryChange,
+                            value = uiState.currentMessageInput,
+                            onValueChange = viewModel::onMessageInputChange,
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = SakanakColors.TextPrimary,
@@ -130,68 +276,24 @@ fun ChatsScreen(
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
-            // Filter Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf("All Chats", "Unread (8)", "Owners", "Roommates").forEach { filter ->
-                    val isSelected = uiState.selectedFilter == filter
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) SakanakColors.PrimaryDark else Color.White
-                        ),
-                        modifier = Modifier
-                            .border(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) SakanakColors.Primary else SakanakColors.Border,
-                                shape = RoundedCornerShape(20.dp)
-                            )
-                            .clickable { viewModel.selectFilter(filter) }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(SakanakColors.PrimaryDark, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    IconButton(
+                        onClick = { viewModel.sendMessage() }
                     ) {
-                        Text(
-                            text = filter,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) Color.White else SakanakColors.TextPrimary,
-                                fontSize = 12.sp
-                            ),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
                         )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Chats List Card Container
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(SakanakDimens.BorderWidth, SakanakColors.Border, RoundedCornerShape(20.dp)),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    uiState.chats.forEachIndexed { index, chat ->
-                        ChatItemRow(
-                            chat = chat,
-                            onClick = { onNavigateToChatDetail(chat.id) }
-                        )
-                        if (index < uiState.chats.size - 1) {
-                            HorizontalDivider(
-                                color = SakanakColors.Divider,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(vertical = 10.dp)
-                            )
-                        }
                     }
                 }
             }
@@ -200,123 +302,88 @@ fun ChatsScreen(
 }
 
 @Composable
-fun ChatItemRow(
-    chat: ChatItem,
-    onClick: () -> Unit
-) {
+fun AiChatMessageBubble(message: ChatMessage) {
+    val isMe = message.isFromMe
+
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start
     ) {
-        // Avatar
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(if (chat.isGroup) SakanakColors.SecondaryLight else SakanakColors.PrimaryLight),
-            contentAlignment = Alignment.Center
-        ) {
-            if (chat.isGroup) {
+        if (!isMe) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(SakanakColors.PrimaryLight),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
-                    imageVector = Icons.Filled.Group,
-                    contentDescription = null,
-                    tint = SakanakColors.Secondary,
-                    modifier = Modifier.size(24.dp)
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.Person,
+                    imageVector = Icons.Outlined.SupportAgent,
                     contentDescription = null,
                     tint = SakanakColors.Primary,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
-
-            if (chat.isOnline) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(12.dp)
-                        .background(SakanakColors.Success, CircleShape)
-                        .border(1.5.dp, Color.White, CircleShape)
-                )
-            }
+            Spacer(modifier = Modifier.width(8.dp))
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // Name & Last Message
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = chat.name,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = SakanakColors.TextPrimary,
-                        fontSize = 15.sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-
-                if (chat.isVerified) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = "Verified",
-                        tint = SakanakColors.Primary,
-                        modifier = Modifier.size(14.dp)
+        Card(
+            shape = RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
+                bottomStart = if (isMe) 16.dp else 4.dp,
+                bottomEnd = if (isMe) 4.dp else 16.dp
+            ),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isMe) SakanakColors.PrimaryDark else Color.White
+            ),
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .border(
+                    width = if (isMe) 0.dp else 1.dp,
+                    color = SakanakColors.Border,
+                    shape = RoundedCornerShape(
+                        topStart = 16.dp,
+                        topEnd = 16.dp,
+                        bottomStart = if (isMe) 16.dp else 4.dp,
+                        bottomEnd = if (isMe) 4.dp else 16.dp
                     )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Text(
-                text = chat.lastMessage,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontWeight = if (chat.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (chat.unreadCount > 0) SakanakColors.TextPrimary else SakanakColors.TextSecondary,
-                    fontSize = 12.sp
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Timestamp & Unread Badge
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = chat.timestamp,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = SakanakColors.TextMuted,
-                    fontSize = 11.sp
                 )
-            )
-
-            if (chat.unreadCount > 0) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .background(SakanakColors.Secondary, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = chat.unreadCount.toString(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            fontSize = 10.sp
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                if (!isMe) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "🤖 SAKANAK AI Support",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = SakanakColors.Primary,
+                                fontSize = 11.sp
+                            )
                         )
-                    )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
+
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = if (isMe) Color.White else SakanakColors.TextPrimary,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = message.timestamp,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = if (isMe) Color.White.copy(alpha = 0.7f) else SakanakColors.TextMuted,
+                        fontSize = 10.sp
+                    ),
+                    modifier = Modifier.align(Alignment.End)
+                )
             }
         }
     }

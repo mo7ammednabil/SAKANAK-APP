@@ -104,9 +104,7 @@ fun StudentTopAppBar(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.clickable { onNotificationClick?.invoke() }
-                ) {
+                Box {
                     IconButton(onClick = { onNotificationClick?.invoke() }) {
                         Icon(
                             imageVector = Icons.Outlined.Notifications,
@@ -120,7 +118,7 @@ fun StudentTopAppBar(
                                 .align(Alignment.TopEnd)
                                 .padding(top = 10.dp, end = 10.dp)
                                 .size(8.dp)
-                                .background(SakanakColors.Secondary, CircleShape)
+                                .background(SakanakColors.Success, CircleShape)
                         )
                     }
                 }

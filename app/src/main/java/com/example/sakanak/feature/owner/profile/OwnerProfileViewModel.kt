@@ -6,6 +6,7 @@ import com.example.sakanak.domain.repository.OwnerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class OwnerProfileViewModel(
@@ -22,15 +23,42 @@ class OwnerProfileViewModel(
     private fun loadProfileData() {
         viewModelScope.launch {
             repository.getDashboardStats().collect { stats ->
-                _uiState.value = OwnerProfileUiState(
-                    ownerName = "Tarek Mansour",
-                    email = "tarek.mansour@sakanak.com",
-                    phone = "01012345678",
-                    isVerified = true,
-                    stats = stats,
-                    isLoading = false
-                )
+                _uiState.update { current ->
+                    current.copy(
+                        stats = stats,
+                        isLoading = false
+                    )
+                }
             }
+        }
+    }
+
+    fun toggleEditSheet(isVisible: Boolean) {
+        _uiState.update { it.copy(isEditSheetVisible = isVisible) }
+    }
+
+    fun toggleLanguage() {
+        _uiState.update { it.copy(isLanguageEnglish = !it.isLanguageEnglish) }
+    }
+
+    fun updateProfile(
+        name: String,
+        city: String,
+        district: String,
+        roleTitle: String,
+        avatarUrl: String?,
+        phone: String = uiState.value.phone
+    ) {
+        _uiState.update { current ->
+            current.copy(
+                ownerName = name,
+                city = city,
+                district = district,
+                roleTitle = roleTitle,
+                avatarUrl = avatarUrl,
+                phone = phone,
+                isEditSheetVisible = false
+            )
         }
     }
 }

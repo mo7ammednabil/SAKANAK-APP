@@ -5,12 +5,15 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sakanak.core.common.ImageUtils
+import com.example.sakanak.domain.model.AddPropertyBed
+import com.example.sakanak.domain.model.AddPropertyRoom
 import com.example.sakanak.domain.repository.OwnerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 class AddPropertyViewModel(
     private val repository: OwnerRepository
@@ -20,13 +23,13 @@ class AddPropertyViewModel(
     val uiState: StateFlow<AddPropertyUiState> = _uiState.asStateFlow()
 
     fun updateTitle(title: String) {
-        if (title.length <= 60) {
+        if (title.length <= 100) {
             _uiState.update { it.copy(formState = it.formState.copy(title = title), errorMessage = null) }
         }
     }
 
     fun updateDescription(description: String) {
-        if (description.length <= 500) {
+        if (description.length <= 2000) {
             _uiState.update { it.copy(formState = it.formState.copy(description = description), errorMessage = null) }
         }
     }
@@ -52,10 +55,6 @@ class AddPropertyViewModel(
         _uiState.update { it.copy(formState = it.formState.copy(address = address), errorMessage = null) }
     }
 
-    fun updateGovernorate(governorate: String) {
-        _uiState.update { it.copy(formState = it.formState.copy(governorate = governorate), errorMessage = null) }
-    }
-
     fun updateCity(city: String) {
         _uiState.update { it.copy(formState = it.formState.copy(city = city), errorMessage = null) }
     }
@@ -76,13 +75,154 @@ class AddPropertyViewModel(
         _uiState.update { it.copy(formState = it.formState.copy(totalBedsCount = clamped), errorMessage = null) }
     }
 
+    fun addRoom(name: String, bedPrices: List<Int>) {
+        val trimmedName = name.trim()
+        val validPrices = bedPrices.filter { it in 100..200000 }
+        if (trimmedName.isBlank() || trimmedName.length > 40 ||
+            validPrices.size != bedPrices.size ||
+            bedPrices.isEmpty() ||
+            bedPrices.size > 6
+        ) {
+            _uiState.update { it.copy(errorMessage = "Enter a room name and 1–6 valid bed prices") }
+            return
+        }
+        _uiState.update { state ->
+            val rooms = state.formState.rooms
+            if (rooms.size >= 10) {
+                state.copy(errorMessage = "A property can have at most 10 rooms")
+            } else if (rooms.sumOf { it.beds.size } + bedPrices.size > 30) {
+                state.copy(errorMessage = "A property can have at most 30 beds")
+            } else {
+                val updatedRooms = rooms + AddPropertyRoom(
+                    name = trimmedName,
+                    beds = bedPrices.map { AddPropertyBed(it) }
+                )
+                state.copy(
+                    formState = state.formState.copy(
+                        rooms = updatedRooms,
+                        bedroomsCount = updatedRooms.size,
+                        totalBedsCount = updatedRooms.sumOf { it.beds.size }
+                    ),
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    fun removeRoom(roomIndex: Int) {
+        _uiState.update { state ->
+            val updatedRooms = state.formState.rooms.filterIndexed { index, _ -> index != roomIndex }
+            state.copy(
+                formState = state.formState.copy(
+                    rooms = updatedRooms,
+                    bedroomsCount = updatedRooms.size,
+                    totalBedsCount = updatedRooms.sumOf { it.beds.size }
+                ),
+                errorMessage = null
+            )
+        }
+    }
+
+    fun addBed(roomIndex: Int, price: Int) {
+        if (price !in 100..200000) {
+            _uiState.update { it.copy(errorMessage = "Bed price must be between 100 and 200,000") }
+            return
+        }
+        _uiState.update { state ->
+            val rooms = state.formState.rooms.toMutableList()
+            val room = rooms.getOrNull(roomIndex)
+            if (room == null) {
+                state.copy(errorMessage = "Room not found")
+            } else if (room.beds.size >= 6) {
+                state.copy(errorMessage = "A room can have at most 6 beds")
+            } else if (rooms.sumOf { it.beds.size } >= 30) {
+                state.copy(errorMessage = "A property can have at most 30 beds")
+            } else {
+                rooms[roomIndex] = room.copy(beds = room.beds + AddPropertyBed(price))
+                state.copy(
+                    formState = state.formState.copy(
+                        rooms = rooms,
+                        totalBedsCount = rooms.sumOf { it.beds.size }
+                    ),
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    fun removeBed(roomIndex: Int, bedIndex: Int) {
+        _uiState.update { state ->
+            val rooms = state.formState.rooms.toMutableList()
+            val room = rooms.getOrNull(roomIndex)
+            if (room == null) {
+                state.copy(errorMessage = "Room not found")
+            } else {
+                val beds = room.beds.filterIndexed { index, _ -> index != bedIndex }
+                rooms[roomIndex] = room.copy(beds = beds)
+                state.copy(
+                    formState = state.formState.copy(
+                        rooms = rooms,
+                        totalBedsCount = rooms.sumOf { it.beds.size }
+                    ),
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
     fun updateBathroomsCount(count: Int) {
         val clamped = count.coerceIn(1, 10)
         _uiState.update { it.copy(formState = it.formState.copy(bathroomsCount = clamped), errorMessage = null) }
     }
 
-    fun toggleFurnished() {
-        _uiState.update { it.copy(formState = it.formState.copy(isFurnished = !it.formState.isFurnished)) }
+    fun updateDistanceMinutes(value: String) {
+        val parsed = value.filter { it.isDigit() }.toIntOrNull()
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(distanceMinutes = parsed?.coerceIn(0, 120) ?: 0),
+                errorMessage = null
+            )
+        }
+    }
+
+    fun updateGenderPolicy(policy: String) {
+        if (policy in listOf("male", "female", "any")) {
+            _uiState.update {
+                it.copy(formState = it.formState.copy(genderPolicy = policy), errorMessage = null)
+            }
+        }
+    }
+
+    fun updateQuietHoursFrom(value: String) {
+        _uiState.update {
+            it.copy(formState = it.formState.copy(quietHoursFrom = value), errorMessage = null)
+        }
+    }
+
+    fun updateLatitude(value: String) {
+        val parsed = value.toDoubleOrNull()
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(
+                    latitudeText = value,
+                    latitude = parsed
+                ),
+                errorMessage = null
+            )
+        }
+    }
+
+    fun updateLongitude(value: String) {
+        val parsed = value.toDoubleOrNull()
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(
+                    longitudeText = value,
+                    longitude = parsed
+                ),
+                errorMessage = null
+            )
+        }
     }
 
     fun toggleAmenity(amenity: String) {
@@ -116,17 +256,6 @@ class AddPropertyViewModel(
         }
     }
 
-    fun addCustomHouseRule(rule: String) {
-        val trimmed = rule.trim()
-        if (trimmed.isNotEmpty()) {
-            _uiState.update { state ->
-                val current = state.formState.houseRules
-                if (current.contains(trimmed)) state
-                else state.copy(formState = state.formState.copy(houseRules = current + trimmed), errorMessage = null)
-            }
-        }
-    }
-
     fun toggleImageUrl(url: String) {
         _uiState.update { state ->
             val current = state.formState.imageUrls.toMutableList()
@@ -145,6 +274,8 @@ class AddPropertyViewModel(
                 formState = state.formState.copy(
                     latitude = latitude,
                     longitude = longitude,
+                    latitudeText = String.format(Locale.US, "%.5f", latitude),
+                    longitudeText = String.format(Locale.US, "%.5f", longitude),
                     liveLocationAddress = address
                 ),
                 errorMessage = null
@@ -163,12 +294,19 @@ class AddPropertyViewModel(
     fun addUploadedPhotos(urisOrUrls: List<String>) {
         _uiState.update { state ->
             val current = state.formState.imageUrls.toMutableList()
-            urisOrUrls.forEach { item ->
+            val remaining = (10 - current.size).coerceAtLeast(0)
+            val accepted = urisOrUrls.distinct().take(remaining)
+            accepted.forEach { item ->
                 if (!current.contains(item)) {
                     current.add(item)
                 }
             }
-            state.copy(formState = state.formState.copy(imageUrls = current), errorMessage = null)
+            state.copy(
+                formState = state.formState.copy(imageUrls = current),
+                errorMessage = if (accepted.size < urisOrUrls.distinct().size) {
+                    "A property can have at most 10 photos"
+                } else null
+            )
         }
     }
 
@@ -220,6 +358,12 @@ class AddPropertyViewModel(
         }
 
         val form = _uiState.value.formState
+        if (context != null && form.imageUrls.size < 3) {
+            _uiState.update {
+                it.copy(errorMessage = "At least 3 property photos are required")
+            }
+            return
+        }
         _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
         viewModelScope.launch {
             val photoParts = context?.let { ctx ->
@@ -232,6 +376,15 @@ class AddPropertyViewModel(
                     }
                 }
             } ?: emptyList()
+            if (context != null && photoParts.size != form.imageUrls.size) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        errorMessage = "One or more property photos could not be read"
+                    )
+                }
+                return@launch
+            }
 
             val result = repository.addProperty(form, photoParts)
             result.onSuccess { newId ->
@@ -248,29 +401,48 @@ class AddPropertyViewModel(
             1 -> {
                 val price = form.monthlyPriceEgp.toIntOrNull()
                 when {
-                    form.title.isBlank() -> "Please enter a property title"
-                    price == null || price <= 0 -> "Please enter a valid monthly price greater than 0"
+                    form.title.trim().length < 5 || form.title.trim().length > 100 ->
+                        "Title must be 5–100 characters"
+                    price == null || price < 100 || price > 200000 ->
+                        "Price must be between 100 and 200,000"
                     else -> null
                 }
             }
-            2 -> when {
-                form.universityProximity.isBlank() -> "Please specify nearby university"
-                form.areaDistrict.isBlank() -> "Please enter the area or district"
-                form.address.isBlank() -> "Please enter the street address"
-                else -> null
+            2 -> {
+                val latitude = form.latitude
+                val longitude = form.longitude
+                when {
+                    form.universityProximity.isBlank() -> "Please choose a university"
+                    form.areaDistrict.trim().length < 2 -> "Area must be at least 2 characters"
+                    form.city.trim().length < 2 -> "City must be at least 2 characters"
+                    form.address.trim().length < 5 -> "Street address must be at least 5 characters"
+                    latitude == null || latitude !in -90.0..90.0 ->
+                        "Enter a valid latitude"
+                    longitude == null || longitude !in -180.0..180.0 ->
+                        "Enter a valid longitude"
+                    form.distanceMinutes !in 0..120 ->
+                        "Minutes to campus must be between 0 and 120"
+                    form.bathroomsCount !in 0..10 ->
+                        "Bathrooms must be between 0 and 10"
+                    else -> null
+                }
             }
             3 -> when {
-                form.bedroomsCount < 1 -> "Property must have at least 1 bedroom"
-                form.totalBedsCount < 1 -> "Property must have at least 1 bed"
-                form.bathroomsCount < 1 -> "Property must have at least 1 bathroom"
+                form.rooms.isEmpty() -> "Add at least one room with one bed"
+                form.rooms.any { it.name.isBlank() || it.beds.isEmpty() } ->
+                    "Every room must have a name and at least one bed"
+                form.rooms.any { it.beds.size > 6 } -> "A room can have at most 6 beds"
+                form.rooms.sumOf { it.beds.size } > 30 -> "A property can have at most 30 beds"
+                form.rooms.any { room -> room.beds.any { it.priceEgp !in 100..200000 } } ->
+                    "Bed prices must be between 100 and 200,000"
                 else -> null
             }
-            4 -> if (form.amenities.isEmpty()) "Please select at least 1 amenity" else null
+            4 -> if (form.imageUrls.size < 3) "At least 3 property photos are required" else null
             else -> null
         }
     }
 
     companion object {
-        const val TOTAL_STEPS = 6
+        const val TOTAL_STEPS = 5
     }
 }

@@ -2,7 +2,9 @@ package com.example.sakanak.core.di
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.example.sakanak.data.repository.UserRepositoryImpl
 import com.example.sakanak.domain.repository.StudentRepository
+import com.example.sakanak.domain.repository.UserRepository
 import com.example.sakanak.feature.student.bookings.BookingsViewModel
 import com.example.sakanak.feature.student.chats.ChatsViewModel
 import com.example.sakanak.feature.student.community.CommunityViewModel
@@ -15,7 +17,8 @@ import com.example.sakanak.feature.student.propertydetails.PropertyDetailsViewMo
 
 class StudentViewModelFactory(
     private val repository: StudentRepository,
-    private val propertyId: String? = null
+    private val propertyId: String? = null,
+    private val userRepository: UserRepository = UserRepositoryImpl()
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -44,7 +47,7 @@ class StudentViewModelFactory(
                 NotificationsViewModel(repository) as T
             }
             modelClass.isAssignableFrom(ProfileViewModel::class.java) -> {
-                ProfileViewModel(repository) as T
+                ProfileViewModel(repository, userRepository = userRepository) as T
             }
             modelClass.isAssignableFrom(FavoritesViewModel::class.java) -> {
                 FavoritesViewModel(repository) as T

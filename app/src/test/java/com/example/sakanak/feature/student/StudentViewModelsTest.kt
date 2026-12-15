@@ -47,11 +47,23 @@ class StudentViewModelsTest {
         advanceUntilIdle()
         assertTrue(vm.uiState.value.groups.isEmpty())
 
-        vm.createGroup("New Study Group", "Dokki", "Cairo University", "2500", "Quiet flat")
+        vm.createGroup("New Study Group", "cairo_univ", "Dokki", "Quiet flat", "2500", "4")
         advanceUntilIdle()
         assertEquals(1, vm.uiState.value.groups.size)
         assertEquals("New Study Group", vm.uiState.value.groups.first().title)
         assertNotNull(vm.uiState.value.actionMessage)
+    }
+
+    @Test
+    fun communityViewModel_rejectsInvalidMaxMembers() = runTest {
+        val vm = CommunityViewModel(repository)
+        advanceUntilIdle()
+
+        vm.createGroup("New Study Group", "cairo_univ", "Dokki", "Quiet flat", "2500", "9")
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.groups.isEmpty())
+        assertEquals("Members: 2–8", vm.uiState.value.errorMessage)
     }
 
     @Test
@@ -88,17 +100,26 @@ class StudentViewModelsTest {
     }
 
     @Test
-    fun chatsViewModel_handlesAiSupportMessages() = runTest {
+    fun chatsViewModel_surfacesAssistantBackendFailure() = runTest {
         val vm = ChatsViewModel(repository)
         advanceUntilIdle()
 
-        assertTrue(vm.uiState.value.messages.isNotEmpty())
+        assertTrue(vm.uiState.value.assistantTurns.isEmpty())
+        assertEquals(
+            listOf(
+                "عايز سرير متاح للطلاب الذكور قريب من جامعة دمنهور",
+                "شقة رخيصة فيها واي فاي ومكيف",
+                "Cheap shared room near campus",
+                "ازاي بدفع الإيجار؟"
+            ),
+            vm.uiState.value.suggestedQuestions
+        )
 
         vm.sendSuggestedQuestion("كيف يمكنني حجز غرفة عبر تطبيق سكنك؟")
         advanceUntilIdle()
 
-        assertTrue(vm.uiState.value.messages.any { it.isFromMe })
-        assertTrue(vm.uiState.value.messages.any { !it.isFromMe && it.text.contains("طريقة الحجز") })
+        assertEquals(1, vm.uiState.value.assistantTurns.size)
+        assertTrue(vm.uiState.value.assistantTurns.single().error?.contains("live backend", ignoreCase = true) == true)
     }
 
     @Test
@@ -123,25 +144,17 @@ class StudentViewModelsTest {
     }
 
     @Test
-    fun notificationsViewModel_deletesAndUndoesNotification() = runTest {
+    fun notificationsViewModel_marksNotificationAsRead() = runTest {
         val notification = NotificationItem("n1", "Booking Approved", "Your booking was approved.", "now", false)
         repository.restoreNotification(notification, 0)
 
         val vm = NotificationsViewModel(repository)
         advanceUntilIdle()
 
-        val itemToDelete = vm.uiState.value.notifications.first()
-        val initialCount = vm.uiState.value.notifications.size
-
-        vm.deleteNotification(itemToDelete)
+        val item = vm.uiState.value.notifications.first()
+        vm.markAsRead(item.id)
         advanceUntilIdle()
-        assertEquals(initialCount - 1, vm.uiState.value.notifications.size)
-        assertTrue(vm.uiState.value.notifications.none { it.id == itemToDelete.id })
-
-        vm.undoDeleteNotification()
-        advanceUntilIdle()
-        assertEquals(initialCount, vm.uiState.value.notifications.size)
-        assertTrue(vm.uiState.value.notifications.any { it.id == itemToDelete.id })
+        assertTrue(vm.uiState.value.notifications.single { it.id == item.id }.isRead)
     }
 
     @Test
@@ -171,6 +184,25 @@ class StudentViewModelsTest {
         assertEquals(4000, vm.uiState.value.selectedMaxPriceFilter)
         assertTrue(vm.uiState.value.requiresAcFilter)
         assertTrue(vm.uiState.value.requiresWifiFilter)
+    }
+
+    @Test
+    fun exploreViewModel_appliesWebsiteFilters() = runTest {
+        val vm = ExploreViewModel(repository)
+        advanceUntilIdle()
+
+        vm.setPropertyType("sharedRoom")
+        vm.setUniversity("cairo_univ")
+        vm.setMaxPrice(4000)
+        vm.setSort("priceAsc")
+        vm.toggleAmenity("wifi")
+        advanceUntilIdle()
+
+        assertEquals("sharedRoom", vm.uiState.value.filterOptions.roomType)
+        assertEquals("cairo_univ", vm.uiState.value.filterOptions.university)
+        assertEquals(4000, vm.uiState.value.filterOptions.maxPriceEgp)
+        assertEquals("priceAsc", vm.uiState.value.filterOptions.sort)
+        assertTrue(vm.uiState.value.filterOptions.selectedAmenities.contains("wifi"))
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.example.sakanak.feature.auth.login
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sakanak.core.datastore.UserPreferencesRepository
@@ -72,7 +71,6 @@ class LoginViewModel(
                     userPreferencesRepository?.saveRole(resolvedRole.name)
                     userPreferencesRepository?.saveAuthToken(loginData.accessToken)
                     NetworkModule.saveTokens(loginData.accessToken, loginData.refreshToken)
-                    runCatching { Log.d(TAG, "FCM token on login: $fcmToken") }
                     _uiState.update { it.copy(isLoading = false) }
                     onSuccess(resolvedRole)
                 }
@@ -111,7 +109,6 @@ class LoginViewModel(
     }
 
     companion object {
-        private const val TAG = "LoginViewModel"
         private val EMAIL_REGEX = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
         private val EGYPT_PHONE_REGEX = Regex("^(?:\\+?20|0)?(1[0125]\\d{8})$")
     }

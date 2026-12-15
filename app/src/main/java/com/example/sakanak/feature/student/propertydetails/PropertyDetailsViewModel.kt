@@ -47,6 +47,10 @@ class PropertyDetailsViewModel(
 
     fun toggleFavorite() {
         val currentProp = _uiState.value.property ?: return
+        val newFav = !currentProp.isFavorite
+        _uiState.update { current ->
+            current.copy(property = currentProp.copy(isFavorite = newFav))
+        }
         viewModelScope.launch {
             studentRepository.toggleFavorite(currentProp.id)
         }

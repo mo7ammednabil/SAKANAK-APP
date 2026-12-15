@@ -22,11 +22,21 @@ data class EditPropertyUiState(
     val title: String = "",
     val description: String = "",
     val monthlyPriceEgp: String = "",
+    val propertyType: String = "Apartment",
     val university: String = "",
     val area: String = "",
+    val city: String = "",
     val address: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val latitudeText: String = "",
+    val longitudeText: String = "",
+    val distanceMinutes: Int = 10,
+    val genderPolicy: String = "any",
+    val bathroomsCount: Int = 1,
     val amenities: List<String> = emptyList(),
     val houseRules: List<String> = emptyList(),
+    val quietHoursFrom: String = "22:00",
     val images: List<String> = emptyList(),
     val errorMessage: String? = null,
     val successMessage: String? = null
@@ -57,11 +67,21 @@ class EditPropertyViewModel(
                         title = prop.title,
                         description = prop.description,
                         monthlyPriceEgp = prop.priceEgp.toString(),
+                        propertyType = prop.propertyType,
                         university = prop.university,
                         area = prop.area,
+                        city = prop.city,
                         address = prop.address,
+                        latitude = prop.latitude,
+                        longitude = prop.longitude,
+                        latitudeText = prop.latitude?.toString().orEmpty(),
+                        longitudeText = prop.longitude?.toString().orEmpty(),
+                        distanceMinutes = prop.distanceMinutes ?: 10,
+                        genderPolicy = prop.genderPolicy,
+                        bathroomsCount = prop.bathroomsCount,
                         amenities = prop.amenities,
                         houseRules = prop.houseRules,
+                        quietHoursFrom = prop.quietHoursFrom ?: "22:00",
                         images = prop.images
                     )
                 }
@@ -70,11 +90,11 @@ class EditPropertyViewModel(
     }
 
     fun updateTitle(value: String) {
-        if (value.length <= 60) _uiState.update { it.copy(title = value, errorMessage = null) }
+        if (value.length <= 100) _uiState.update { it.copy(title = value, errorMessage = null) }
     }
 
     fun updateDescription(value: String) {
-        if (value.length <= 500) _uiState.update { it.copy(description = value, errorMessage = null) }
+        if (value.length <= 2000) _uiState.update { it.copy(description = value, errorMessage = null) }
     }
 
     fun updatePrice(value: String) {
@@ -89,8 +109,64 @@ class EditPropertyViewModel(
         _uiState.update { it.copy(area = value, errorMessage = null) }
     }
 
+    fun updateCity(value: String) {
+        _uiState.update { it.copy(city = value, errorMessage = null) }
+    }
+
     fun updateAddress(value: String) {
         _uiState.update { it.copy(address = value, errorMessage = null) }
+    }
+
+    fun updateLatitude(value: String) {
+        _uiState.update {
+            it.copy(
+                latitudeText = value,
+                latitude = value.toDoubleOrNull(),
+                errorMessage = null
+            )
+        }
+    }
+
+    fun updateLongitude(value: String) {
+        _uiState.update {
+            it.copy(
+                longitudeText = value,
+                longitude = value.toDoubleOrNull(),
+                errorMessage = null
+            )
+        }
+    }
+
+    fun updateDistanceMinutes(value: String) {
+        val parsed = value.filter { it.isDigit() }.toIntOrNull()
+        _uiState.update {
+            it.copy(
+                distanceMinutes = parsed?.coerceIn(0, 120) ?: 0,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun updateGenderPolicy(value: String) {
+        if (value in listOf("male", "female", "any")) {
+            _uiState.update { it.copy(genderPolicy = value, errorMessage = null) }
+        }
+    }
+
+    fun updateBathroomsCount(value: Int) {
+        _uiState.update {
+            it.copy(bathroomsCount = value.coerceIn(0, 10), errorMessage = null)
+        }
+    }
+
+    fun updateQuietHoursFrom(value: String) {
+        _uiState.update { it.copy(quietHoursFrom = value, errorMessage = null) }
+    }
+
+    fun updatePropertyType(value: String) {
+        if (value in listOf("Apartment", "Shared Room")) {
+            _uiState.update { it.copy(propertyType = value, errorMessage = null) }
+        }
     }
 
     fun toggleAmenity(amenity: String) {
@@ -101,10 +177,22 @@ class EditPropertyViewModel(
         }
     }
 
+    fun toggleHouseRule(rule: String) {
+        _uiState.update { state ->
+            val updated = state.houseRules.toMutableList()
+            if (updated.contains(rule)) updated.remove(rule) else updated.add(rule)
+            state.copy(houseRules = updated, errorMessage = null)
+        }
+    }
+
     fun addImages(uris: List<String>) {
         _uiState.update { state ->
             val updated = (state.images + uris).distinct()
-            state.copy(images = updated, errorMessage = null)
+            val accepted = updated.take(10)
+            state.copy(
+                images = accepted,
+                errorMessage = if (updated.size > 10) "A property can have at most 10 photos" else null
+            )
         }
     }
 
@@ -119,16 +207,35 @@ class EditPropertyViewModel(
         val original = state.originalProperty ?: return
         val price = state.monthlyPriceEgp.toIntOrNull()
         when {
-            state.title.isBlank() -> {
-                _uiState.update { it.copy(errorMessage = "Property title is required") }
+            state.title.trim().length !in 5..100 -> {
+                _uiState.update { it.copy(errorMessage = "Title must be 5–100 characters") }
                 return
             }
-            price == null || price <= 0 -> {
-                _uiState.update { it.copy(errorMessage = "Monthly price must be greater than zero") }
+            price == null || price !in 100..200000 -> {
+                _uiState.update { it.copy(errorMessage = "Price must be between 100 and 200,000") }
                 return
             }
-            state.area.isBlank() || state.address.isBlank() -> {
-                _uiState.update { it.copy(errorMessage = "Area and address are required") }
+            state.area.trim().length < 2 || state.city.trim().length < 2 ||
+                    state.address.trim().length < 5 -> {
+                _uiState.update { it.copy(errorMessage = "Area, city and street address are required") }
+                return
+            }
+            state.latitude == null || state.latitude !in -90.0..90.0 ||
+                    state.longitude == null || state.longitude !in -180.0..180.0 -> {
+                _uiState.update { it.copy(errorMessage = "Enter valid latitude and longitude") }
+                return
+            }
+            state.distanceMinutes !in 0..120 -> {
+                _uiState.update { it.copy(errorMessage = "Minutes to campus must be between 0 and 120") }
+                return
+            }
+            state.bathroomsCount !in 0..10 -> {
+                _uiState.update { it.copy(errorMessage = "Bathrooms must be between 0 and 10") }
+                return
+            }
+            state.houseRules.contains("Quiet hours") &&
+                    !Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(state.quietHoursFrom) -> {
+                _uiState.update { it.copy(errorMessage = "Quiet hours must use HH:mm format") }
                 return
             }
         }
@@ -139,12 +246,27 @@ class EditPropertyViewModel(
             val deletedImageUrls = original.images.filter { !state.images.contains(it) }
             val deletedKeys = deletedImageUrls.mapNotNull { extractImageKey(it) }.filter { it.isNotBlank() }
             if (deletedKeys.isNotEmpty()) {
-                repository.deletePropertyPhotos(propertyId, deletedKeys)
+                val deleteResult = repository.deletePropertyPhotos(propertyId, deletedKeys)
+                if (deleteResult.isFailure) {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            errorMessage = deleteResult.exceptionOrNull()?.message ?: "Failed to delete photos"
+                        )
+                    }
+                    return@launch
+                }
             }
 
             // 2. Upload newly added local photos to backend
             val newLocalUris = state.images.filter { it.startsWith("content://") || it.startsWith("file://") }
-            if (context != null && newLocalUris.isNotEmpty()) {
+            if (newLocalUris.isNotEmpty()) {
+                if (context == null) {
+                    _uiState.update {
+                        it.copy(isSaving = false, errorMessage = "A context is required to upload photos")
+                    }
+                    return@launch
+                }
                 val photoParts = newLocalUris.mapNotNull { uriStr ->
                     try {
                         val uri = Uri.parse(uriStr)
@@ -153,8 +275,23 @@ class EditPropertyViewModel(
                         null
                     }
                 }
+                if (photoParts.size != newLocalUris.size) {
+                    _uiState.update {
+                        it.copy(isSaving = false, errorMessage = "One or more photos could not be read")
+                    }
+                    return@launch
+                }
                 if (photoParts.isNotEmpty()) {
-                    repository.uploadPropertyPhotos(propertyId, photoParts)
+                    val uploadResult = repository.uploadPropertyPhotos(propertyId, photoParts)
+                    if (uploadResult.isFailure) {
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                errorMessage = uploadResult.exceptionOrNull()?.message ?: "Failed to upload photos"
+                            )
+                        }
+                        return@launch
+                    }
                 }
             }
 
@@ -163,13 +300,22 @@ class EditPropertyViewModel(
                 title = state.title.trim(),
                 description = state.description.trim(),
                 priceEgp = price,
+                propertyType = state.propertyType,
                 university = state.university.trim(),
                 area = state.area.trim(),
+                city = state.city.trim(),
                 address = state.address.trim(),
+                latitude = state.latitude,
+                longitude = state.longitude,
+                distanceMinutes = state.distanceMinutes,
+                genderPolicy = state.genderPolicy,
+                bathroomsCount = state.bathroomsCount,
                 amenities = state.amenities,
                 hasAc = state.amenities.any { it.equals("AC", ignoreCase = true) },
                 hasWifi = state.amenities.any { it.equals("Wi-Fi", ignoreCase = true) },
                 houseRules = state.houseRules,
+                quietHoursFrom = state.quietHoursFrom
+                    .takeIf { state.houseRules.contains("Quiet hours") },
                 images = state.images
             )
             repository.updateProperty(updatedProperty)

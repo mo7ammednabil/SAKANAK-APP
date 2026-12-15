@@ -1,8 +1,10 @@
 package com.example.sakanak.data.repository
 
 import com.example.sakanak.core.di.NetworkModule
+import com.example.sakanak.core.common.UniversityMapper
 import com.example.sakanak.core.network.Outcome
 import com.example.sakanak.data.mapper.BackendMappers.toDomainBooking
+import com.example.sakanak.data.mapper.BackendMappers.toDomainAssistantSearch
 import com.example.sakanak.data.mapper.BackendMappers.toDomainGroup
 import com.example.sakanak.data.mapper.BackendMappers.toDomainNotification
 import com.example.sakanak.data.mapper.BackendMappers.toDomainProperty
@@ -10,12 +12,16 @@ import com.example.sakanak.data.mapper.BackendMappers.toStudentProfile
 import com.example.sakanak.data.mapper.BackendMappers.toBackendGenderOrNull
 import com.example.sakanak.data.remote.datasource.RemoteDataSource
 import com.example.sakanak.data.remote.dto.AmenityDto
-import com.example.sakanak.data.remote.dto.AssistantSearchDto
 import com.example.sakanak.data.remote.dto.AssistantSearchRequest
+import com.example.sakanak.data.remote.dto.AssistantTypeDto
+import com.example.sakanak.data.remote.dto.GenderPolicyDto
 import com.example.sakanak.data.remote.dto.CreateBookingRequest
 import com.example.sakanak.data.remote.dto.CreateGroupRequest
 import com.example.sakanak.data.remote.dto.UpdateProfileRequest
 import com.example.sakanak.domain.model.AvailableBed
+import com.example.sakanak.domain.model.AssistantSearchInput
+import com.example.sakanak.domain.model.AssistantSearchResponse
+import com.example.sakanak.domain.model.AssistantResultType
 import com.example.sakanak.domain.model.Booking
 import com.example.sakanak.domain.model.BookingStatus
 import com.example.sakanak.domain.model.ChatItem
@@ -40,6 +46,10 @@ class StudentRepositoryImpl(
 ) : StudentRepository {
 
     private val favoritesRefreshTrigger = MutableStateFlow(0)
+    private val groupsRefreshTrigger = MutableStateFlow(0)
+    private val communityError = MutableStateFlow<String?>(null)
+    private val notificationsRefreshTrigger = MutableStateFlow(0)
+    private val notificationError = MutableStateFlow<String?>(null)
     private val favoriteIdsSet = mutableSetOf<String>()
 
     // Local in-memory state for testing & local items
@@ -52,55 +62,73 @@ class StudentRepositoryImpl(
     private val _chats = MutableStateFlow<List<ChatItem>>(emptyList())
     private val _chatMessagesMap = MutableStateFlow<Map<String, List<ChatMessage>>>(emptyMap())
 
-    override fun getProperties(): Flow<List<Property>> = flow {
-        val remote = remoteDataSource ?: run {
-            emit(_testProperties.value)
-            return@flow
-        }
-        val outcome = remote.exploreProperties(page = 1, limit = 20)
-        if (outcome is Outcome.Ok) {
-            emit(outcome.value.data.map { it.toDomainProperty() })
-        } else {
-            emit(emptyList())
-        }
-    }
-
-    override fun getPropertyById(id: String): Flow<Property?> = flow {
-        val remote = remoteDataSource ?: run {
-            _testProperties.collect { list -> emit(list.find { it.id == id }) }
-            return@flow
-        }
-        val outcome = remote.getPropertyDetails(id)
-        if (outcome is Outcome.Ok) {
-            emit(outcome.value.toDomainProperty())
-        } else {
-            emit(null)
+    override fun getProperties(): Flow<List<Property>> = favoritesRefreshTrigger.flatMapLatest {
+        flow {
+            val remote = remoteDataSource ?: run {
+                emit(_testProperties.value)
+                return@flow
+            }
+            val outcome = remote.exploreProperties(page = 1, limit = 20)
+            if (outcome is Outcome.Ok) {
+                emit(outcome.value.data.map { dto ->
+                    val p = dto.toDomainProperty()
+                    if (favoriteIdsSet.contains(p.id)) p.copy(isFavorite = true) else p
+                })
+            } else {
+                emit(emptyList())
+            }
         }
     }
 
-    override fun getRecommendedProperties(): Flow<List<Property>> = flow {
-        val remote = remoteDataSource ?: run {
-            emit(_testProperties.value.take(3))
-            return@flow
-        }
-        val outcome = remote.getRecommendedProperties(limit = 6)
-        if (outcome is Outcome.Ok) {
-            emit(outcome.value.map { it.toDomainProperty() })
-        } else {
-            emit(emptyList())
+    override fun getPropertyById(id: String): Flow<Property?> = favoritesRefreshTrigger.flatMapLatest {
+        flow {
+            val remote = remoteDataSource ?: run {
+                emit(_testProperties.value.find { it.id == id })
+                return@flow
+            }
+            val outcome = remote.getPropertyDetails(id)
+            if (outcome is Outcome.Ok) {
+                val p = outcome.value.toDomainProperty()
+                emit(if (favoriteIdsSet.contains(p.id)) p.copy(isFavorite = true) else p)
+            } else {
+                emit(null)
+            }
         }
     }
 
-    override fun getRecentlyAddedProperties(): Flow<List<Property>> = flow {
-        val remote = remoteDataSource ?: run {
-            emit(_testProperties.value.takeLast(3))
-            return@flow
+    override fun getRecommendedProperties(): Flow<List<Property>> = favoritesRefreshTrigger.flatMapLatest {
+        flow {
+            val remote = remoteDataSource ?: run {
+                emit(_testProperties.value.take(3))
+                return@flow
+            }
+            val outcome = remote.getRecommendedProperties(limit = 6)
+            if (outcome is Outcome.Ok) {
+                emit(outcome.value.map { dto ->
+                    val p = dto.toDomainProperty()
+                    if (favoriteIdsSet.contains(p.id)) p.copy(isFavorite = true) else p
+                })
+            } else {
+                emit(emptyList())
+            }
         }
-        val outcome = remote.getRecentProperties(limit = 6)
-        if (outcome is Outcome.Ok) {
-            emit(outcome.value.map { it.toDomainProperty() })
-        } else {
-            emit(emptyList())
+    }
+
+    override fun getRecentlyAddedProperties(): Flow<List<Property>> = favoritesRefreshTrigger.flatMapLatest {
+        flow {
+            val remote = remoteDataSource ?: run {
+                emit(_testProperties.value.takeLast(3))
+                return@flow
+            }
+            val outcome = remote.getRecentProperties(limit = 6)
+            if (outcome is Outcome.Ok) {
+                emit(outcome.value.map { dto ->
+                    val p = dto.toDomainProperty()
+                    if (favoriteIdsSet.contains(p.id)) p.copy(isFavorite = true) else p
+                })
+            } else {
+                emit(emptyList())
+            }
         }
     }
 
@@ -125,76 +153,80 @@ class StudentRepositoryImpl(
     }
 
     override suspend fun toggleFavorite(propertyId: String) {
-        val remote = remoteDataSource
-        if (remote == null) {
-            _testProperties.update { list ->
-                list.map { if (it.id == propertyId) it.copy(isFavorite = !it.isFavorite) else it }
-            }
-            favoritesRefreshTrigger.update { it + 1 }
-            return
+        _testProperties.update { list ->
+            list.map { if (it.id == propertyId) it.copy(isFavorite = !it.isFavorite) else it }
         }
 
-        if (favoriteIdsSet.contains(propertyId)) {
-            val outcome = remote.removeFavorite(propertyId)
-            if (outcome is Outcome.Ok) {
-                favoriteIdsSet.remove(propertyId)
-            }
-        } else {
-            val outcome = remote.addFavorite(propertyId)
-            if (outcome is Outcome.Ok) {
-                favoriteIdsSet.add(propertyId)
+        val remote = remoteDataSource
+        if (remote != null) {
+            if (favoriteIdsSet.contains(propertyId)) {
+                val outcome = remote.removeFavorite(propertyId)
+                if (outcome is Outcome.Ok) {
+                    favoriteIdsSet.remove(propertyId)
+                }
+            } else {
+                val outcome = remote.addFavorite(propertyId)
+                if (outcome is Outcome.Ok) {
+                    favoriteIdsSet.add(propertyId)
+                }
             }
         }
         favoritesRefreshTrigger.update { it + 1 }
     }
 
-    override fun searchAndFilterProperties(query: String, filter: FilterOptions): Flow<List<Property>> = flow {
-        val remote = remoteDataSource ?: run {
-            val filtered = _testProperties.value.filter { p ->
-                (query.isBlank() || p.title.contains(query, ignoreCase = true) || p.area.contains(query, ignoreCase = true)) &&
-                        (filter.area.isNullOrBlank() || p.area.contains(filter.area, ignoreCase = true)) &&
-                        (filter.maxPriceEgp == null || p.priceEgp <= filter.maxPriceEgp) &&
-                        (!filter.requiresAc || p.hasAc) &&
-                        (!filter.requiresWifi || p.hasWifi) &&
-                        (filter.selectedAmenities.isEmpty() || p.amenities.containsAll(filter.selectedAmenities))
+    override fun searchAndFilterProperties(query: String, filter: FilterOptions): Flow<List<Property>> = favoritesRefreshTrigger.flatMapLatest {
+        flow {
+            val remote = remoteDataSource ?: run {
+                val filtered = _testProperties.value.filter { p ->
+                    (query.isBlank() || p.title.contains(query, ignoreCase = true) || p.area.contains(query, ignoreCase = true)) &&
+                            (filter.area.isNullOrBlank() || p.area.contains(filter.area, ignoreCase = true)) &&
+                            (filter.maxPriceEgp == null || p.priceEgp <= filter.maxPriceEgp) &&
+                            (!filter.requiresAc || p.hasAc) &&
+                            (!filter.requiresWifi || p.hasWifi) &&
+                            (filter.selectedAmenities.isEmpty() || p.amenities.containsAll(filter.selectedAmenities))
+                }
+                emit(filtered)
+                return@flow
             }
-            emit(filtered)
-            return@flow
-        }
 
-        val amenityWires = filter.selectedAmenities.mapNotNull { name ->
-            when {
-                name.contains("wifi", ignoreCase = true) -> AmenityDto.WIFI.wire
-                name.contains("ac", ignoreCase = true) -> AmenityDto.AC.wire
-                name.contains("wash", ignoreCase = true) -> AmenityDto.WASHING_MACHINE.wire
-                name.contains("desk", ignoreCase = true) -> AmenityDto.DESK.wire
-                name.contains("kitchen", ignoreCase = true) -> AmenityDto.KITCHEN.wire
-                name.contains("heater", ignoreCase = true) -> AmenityDto.HEATER.wire
-                else -> null
+            val amenityWires = filter.selectedAmenities.mapNotNull { name ->
+                when {
+                    name.contains("wifi", ignoreCase = true) -> AmenityDto.WIFI.wire
+                    name.contains("ac", ignoreCase = true) -> AmenityDto.AC.wire
+                    name.contains("wash", ignoreCase = true) -> AmenityDto.WASHING_MACHINE.wire
+                    name.contains("desk", ignoreCase = true) -> AmenityDto.DESK.wire
+                    name.contains("kitchen", ignoreCase = true) -> AmenityDto.KITCHEN.wire
+                    name.contains("heater", ignoreCase = true) -> AmenityDto.HEATER.wire
+                    else -> null
+                }
+            }.joinToString(",").ifEmpty { null }
+
+            val typeWire = filter.roomType?.let {
+                if (it.contains("shared", ignoreCase = true)) "sharedRoom" else "apartment"
             }
-        }.joinToString(",").ifEmpty { null }
 
-        val typeWire = filter.roomType?.let {
-            if (it.contains("shared", ignoreCase = true)) "sharedRoom" else "apartment"
-        }
-
-        val outcome = remote.exploreProperties(
-            search = query.trim().ifEmpty { null },
-            areas = filter.area?.trim()?.ifEmpty { null },
-            university = mapUniversityToWire(filter.university),
-            minPrice = null,
-            maxPrice = filter.maxPriceEgp,
-            bedrooms = filter.bedroomsCount,
-            capacity = filter.capacity,
-            type = typeWire,
-            amenities = amenityWires,
-            page = 1,
-            limit = 20
-        )
-        if (outcome is Outcome.Ok) {
-            emit(outcome.value.data.map { it.toDomainProperty() })
-        } else {
-            emit(emptyList())
+            val outcome = remote.exploreProperties(
+                search = query.trim().ifEmpty { null },
+                areas = filter.area?.trim()?.ifEmpty { null },
+                university = mapUniversityToWire(filter.university),
+                minPrice = null,
+                maxPrice = filter.maxPriceEgp,
+                bedrooms = filter.bedroomsCount,
+                capacity = filter.capacity,
+                type = typeWire,
+                amenities = amenityWires,
+                sort = filter.sort,
+                page = 1,
+                limit = 20
+            )
+            if (outcome is Outcome.Ok) {
+                emit(outcome.value.data.map { dto ->
+                    val p = dto.toDomainProperty()
+                    if (favoriteIdsSet.contains(p.id)) p.copy(isFavorite = true) else p
+                })
+            } else {
+                emit(emptyList())
+            }
         }
     }
 
@@ -235,18 +267,26 @@ class StudentRepositoryImpl(
         }
     }
 
-    override fun getRoommateGroups(): Flow<List<RoommateGroup>> = flow {
-        val remote = remoteDataSource ?: run {
-            _testGroups.collect { emit(it) }
-            return@flow
-        }
-        val outcome = remote.getGroups(page = 1, limit = 50)
-        if (outcome is Outcome.Ok) {
-            emit(outcome.value.data.map { it.toDomainGroup() })
-        } else {
-            emit(emptyList())
+    override fun getRoommateGroups(): Flow<List<RoommateGroup>> {
+        return groupsRefreshTrigger.flatMapLatest {
+            flow {
+                val remote = remoteDataSource ?: run {
+                    _testGroups.collect { emit(it) }
+                    return@flow
+                }
+                val outcome = remote.getGroups(page = 1, limit = 50)
+                if (outcome is Outcome.Ok) {
+                    communityError.value = null
+                    emit(outcome.value.data.map { it.toDomainGroup() })
+                } else {
+                    communityError.value = (outcome as Outcome.Fail).error.errorMessage
+                    emit(emptyList())
+                }
+            }
         }
     }
+
+    override fun getCommunityError(): Flow<String?> = communityError.asStateFlow()
 
     override suspend fun createRoommateGroup(
         title: String,
@@ -268,9 +308,12 @@ class StudentRepositoryImpl(
                 maxMembers = maxMembers,
                 badgeText = "New",
                 memberInitials = listOf("ME"),
-                extraMembersCount = maxMembers - 1
+                extraMembersCount = maxMembers - 1,
+                creatorId = "me",
+                membership = "creator"
             )
             _testGroups.update { listOf(group) + it }
+            groupsRefreshTrigger.update { it + 1 }
             return Result.success(Unit)
         }
 
@@ -286,7 +329,10 @@ class StudentRepositoryImpl(
             )
         )
         return when (outcome) {
-            is Outcome.Ok -> Result.success(Unit)
+            is Outcome.Ok -> {
+                groupsRefreshTrigger.update { it + 1 }
+                Result.success(Unit)
+            }
             is Outcome.Fail -> Result.failure(Exception(outcome.error.errorMessage))
         }
     }
@@ -295,15 +341,106 @@ class StudentRepositoryImpl(
         val remote = remoteDataSource ?: run {
             _testGroups.update { list ->
                 list.map { g ->
-                    if (g.id == groupId) g.copy(currentMembers = g.currentMembers + 1) else g
+                    if (g.id == groupId) g.copy(membership = "requested") else g
                 }
             }
+            groupsRefreshTrigger.update { it + 1 }
             return Result.success(Unit)
         }
 
         val outcome = remote.joinGroup(groupId)
         return when (outcome) {
-            is Outcome.Ok -> Result.success(Unit)
+            is Outcome.Ok -> {
+                groupsRefreshTrigger.update { it + 1 }
+                Result.success(Unit)
+            }
+            is Outcome.Fail -> Result.failure(Exception(outcome.error.errorMessage))
+        }
+    }
+
+    override suspend fun acceptRoommateRequest(groupId: String, userId: String): Result<Unit> {
+        val remote = remoteDataSource ?: run {
+            _testGroups.update { list ->
+                list.map { group ->
+                    if (group.id == groupId) {
+                        group.copy(
+                            currentMembers = (group.currentMembers + 1).coerceAtMost(group.maxMembers),
+                            pendingRequests = group.pendingRequests.filterNot { it.id == userId }
+                        )
+                    } else group
+                }
+            }
+            groupsRefreshTrigger.update { it + 1 }
+            return Result.success(Unit)
+        }
+        return when (val outcome = remote.acceptGroupRequest(groupId, userId)) {
+            is Outcome.Ok -> {
+                groupsRefreshTrigger.update { it + 1 }
+                Result.success(Unit)
+            }
+            is Outcome.Fail -> Result.failure(Exception(outcome.error.errorMessage))
+        }
+    }
+
+    override suspend fun declineRoommateRequest(groupId: String, userId: String): Result<Unit> {
+        val remote = remoteDataSource ?: run {
+            _testGroups.update { list ->
+                list.map { group ->
+                    if (group.id == groupId) {
+                        group.copy(pendingRequests = group.pendingRequests.filterNot { it.id == userId })
+                    } else group
+                }
+            }
+            groupsRefreshTrigger.update { it + 1 }
+            return Result.success(Unit)
+        }
+        return when (val outcome = remote.declineGroupRequest(groupId, userId)) {
+            is Outcome.Ok -> {
+                groupsRefreshTrigger.update { it + 1 }
+                Result.success(Unit)
+            }
+            is Outcome.Fail -> Result.failure(Exception(outcome.error.errorMessage))
+        }
+    }
+
+    override suspend fun leaveRoommateGroup(groupId: String): Result<Unit> {
+        val remote = remoteDataSource ?: run {
+            _testGroups.update { list ->
+                list.map { group ->
+                    if (group.id != groupId) group
+                    else when (group.membership) {
+                        "creator" -> group
+                        "member" -> group.copy(
+                            currentMembers = (group.currentMembers - 1).coerceAtLeast(0),
+                            membership = "none"
+                        )
+                        else -> group.copy(membership = "none")
+                    }
+                }
+            }
+            groupsRefreshTrigger.update { it + 1 }
+            return Result.success(Unit)
+        }
+        return when (val outcome = remote.leaveGroup(groupId)) {
+            is Outcome.Ok -> {
+                groupsRefreshTrigger.update { it + 1 }
+                Result.success(Unit)
+            }
+            is Outcome.Fail -> Result.failure(Exception(outcome.error.errorMessage))
+        }
+    }
+
+    override suspend fun deleteRoommateGroup(groupId: String): Result<Unit> {
+        val remote = remoteDataSource ?: run {
+            _testGroups.update { list -> list.filterNot { it.id == groupId } }
+            groupsRefreshTrigger.update { it + 1 }
+            return Result.success(Unit)
+        }
+        return when (val outcome = remote.deleteGroup(groupId)) {
+            is Outcome.Ok -> {
+                groupsRefreshTrigger.update { it + 1 }
+                Result.success(Unit)
+            }
             is Outcome.Fail -> Result.failure(Exception(outcome.error.errorMessage))
         }
     }
@@ -331,43 +468,99 @@ class StudentRepositoryImpl(
         return Result.success(Unit)
     }
 
-    suspend fun searchWithAssistant(request: AssistantSearchRequest): Outcome<AssistantSearchDto> {
-        val remote = remoteDataSource ?: return Outcome.Fail(com.example.sakanak.core.network.AppError.Unavailable("AI assistant requires live backend"))
-        return remote.assistantSearch(request)
+    override suspend fun searchWithAssistant(input: AssistantSearchInput): Result<AssistantSearchResponse> {
+        val remote = remoteDataSource
+            ?: return Result.failure(Exception("AI assistant requires a live backend"))
+        val request = AssistantSearchRequest(
+            query = input.query.trim(),
+            type = when (input.type) {
+                AssistantResultType.APARTMENT -> AssistantTypeDto.APARTMENT
+                AssistantResultType.BED -> AssistantTypeDto.BED
+                AssistantResultType.FAQ -> AssistantTypeDto.FAQ
+                null -> null
+            },
+            university = input.university,
+            maxPrice = input.maxPrice,
+            genderPolicy = when (input.genderPolicy) {
+                "male" -> GenderPolicyDto.MALE
+                "female" -> GenderPolicyDto.FEMALE
+                "any" -> GenderPolicyDto.ANY
+                else -> null
+            },
+            availableOnly = input.availableOnly,
+            limit = null
+        )
+        return when (val outcome = remote.assistantSearch(request)) {
+            is Outcome.Ok -> {
+                val domainResp = outcome.value.toDomainAssistantSearch()
+                val mappedResults = domainResp.results.map { res ->
+                    val p = res.property
+                    if (p != null && (favoriteIdsSet.contains(p.id) || _testProperties.value.find { it.id == p.id }?.isFavorite == true)) {
+                        res.copy(property = p.copy(isFavorite = true))
+                    } else res
+                }
+                Result.success(domainResp.copy(results = mappedResults))
+            }
+            is Outcome.Fail -> Result.failure(Exception(outcome.error.errorMessage))
+        }
     }
 
-    override fun getNotifications(): Flow<List<NotificationItem>> = flow {
-        val remote = remoteDataSource ?: run {
-            _testNotifications.collect { emit(it) }
-            return@flow
-        }
-        val outcome = remote.getNotifications(filter = "all", page = 1, limit = 50)
-        if (outcome is Outcome.Ok) {
-            val fetched = outcome.value.data.map { it.toDomainNotification() }
-            _testNotifications.value = fetched
-            emit(fetched)
-        } else {
-            emit(_testNotifications.value)
+    override fun getNotifications(): Flow<List<NotificationItem>> {
+        return notificationsRefreshTrigger.flatMapLatest {
+            flow {
+                val remote = remoteDataSource ?: run {
+                    _testNotifications.collect { emit(it) }
+                    return@flow
+                }
+                val outcome = remote.getNotifications(filter = "all", page = 1, limit = 50)
+                if (outcome is Outcome.Ok) {
+                    notificationError.value = null
+                    val fetched = outcome.value.data.map { it.toDomainNotification() }
+                    _testNotifications.value = fetched
+                    emit(fetched)
+                } else {
+                    notificationError.value = (outcome as Outcome.Fail).error.errorMessage
+                    emit(emptyList())
+                }
+            }
         }
     }
 
-    override suspend fun markAllNotificationsAsRead() {
-        remoteDataSource?.markAllNotificationsRead()
+    override fun getNotificationError(): Flow<String?> = notificationError.asStateFlow()
+
+    override suspend fun markAllNotificationsAsRead(): Result<Unit> {
+        val remote = remoteDataSource
+        if (remote != null) {
+            val outcome = remote.markAllNotificationsRead()
+            if (outcome is Outcome.Fail) {
+                notificationError.value = outcome.error.errorMessage
+                return Result.failure(Exception(outcome.error.errorMessage))
+            }
+        }
+        notificationError.value = null
         _testNotifications.update { list -> list.map { it.copy(isRead = true) } }
+        notificationsRefreshTrigger.update { it + 1 }
+        return Result.success(Unit)
     }
 
-    override suspend fun markNotificationAsRead(id: String) {
-        remoteDataSource?.markNotificationRead(id)
+    override suspend fun markNotificationAsRead(id: String): Result<Unit> {
+        val remote = remoteDataSource
+        if (remote != null) {
+            val outcome = remote.markNotificationRead(id)
+            if (outcome is Outcome.Fail) {
+                notificationError.value = outcome.error.errorMessage
+                return Result.failure(Exception(outcome.error.errorMessage))
+            }
+        }
+        notificationError.value = null
         _testNotifications.update { list ->
             list.map { if (it.id == id) it.copy(isRead = true) else it }
         }
+        notificationsRefreshTrigger.update { it + 1 }
+        return Result.success(Unit)
     }
 
-    override suspend fun deleteNotification(id: String) {
-        _testNotifications.update { list -> list.filterNot { it.id == id } }
-    }
-
-    override suspend fun restoreNotification(notification: NotificationItem, index: Int) {
+    fun restoreNotification(notification: NotificationItem, index: Int) {
         _testNotifications.update { list ->
             val newList = list.toMutableList()
             if (index in 0..newList.size) newList.add(index, notification) else newList.add(notification)
@@ -410,26 +603,6 @@ class StudentRepositoryImpl(
         }
     }
 
-    private fun mapUniversityToWire(universityName: String?): String? {
-        if (universityName.isNullOrBlank()) return null
-        val lower = universityName.lowercase()
-        return when {
-            lower.contains("cairo") -> "cairo_univ"
-            lower.contains("alex") -> "alex_univ"
-            lower.contains("ain") || lower.contains("shams") -> "ain_shams"
-            lower.contains("mansoura") -> "mansoura_univ"
-            lower.contains("tanta") -> "tanta_univ"
-            lower.contains("zagazig") -> "zagazig_univ"
-            lower.contains("assiut") -> "assiut_univ"
-            lower.contains("helwan") -> "helwan_univ"
-            lower.contains("nuba") -> "du_nuba"
-            lower.contains("benha") -> "benha_univ"
-            lower.contains("fayoum") -> "fayoum_univ"
-            lower.contains("minia") -> "minia_univ"
-            lower.contains("sohag") -> "sohag_univ"
-            lower.contains("aswan") -> "aswan_univ"
-            lower.contains("suez") -> "suez_univ"
-            else -> "other"
-        }
-    }
+    private fun mapUniversityToWire(universityName: String?): String? =
+        UniversityMapper.toWire(universityName)
 }

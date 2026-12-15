@@ -23,8 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,15 +35,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.sakanak.domain.model.ChatMessage
+import com.example.sakanak.core.common.formatPrice
+import com.example.sakanak.domain.model.AssistantResult
+import com.example.sakanak.domain.model.AssistantResultType
+import com.example.sakanak.domain.model.AssistantTurn
+import com.example.sakanak.ui.components.PropertyCard
 import com.example.sakanak.ui.components.StudentBottomNavBar
 import com.example.sakanak.ui.components.StudentTopAppBar
 import com.example.sakanak.ui.theme.SakanakColors
@@ -54,7 +60,7 @@ import com.example.sakanak.ui.theme.SakanakDimens
 fun ChatsScreen(
     viewModel: ChatsViewModel,
     onNavigateToRoute: (String) -> Unit,
-    onNavigateToChatDetail: (String) -> Unit,
+    onNavigateToPropertyDetails: (String) -> Unit,
     onNavigateToNotifications: () -> Unit,
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier
@@ -62,7 +68,7 @@ fun ChatsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
-    LaunchedEffect(uiState.messages.size, uiState.isAiTyping) {
+    LaunchedEffect(uiState.assistantTurns.size, uiState.assistantTurns.any { it.loading }) {
         scrollState.animateScrollTo(scrollState.maxValue)
     }
 
@@ -70,8 +76,8 @@ fun ChatsScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             StudentTopAppBar(
-                title = "SAKANAK AI",
-                subtitle = "AI Support Chat",
+                title = "Assistant",
+                subtitle = null,
                 onNotificationClick = onNavigateToNotifications,
                 onProfileClick = onNavigateToProfile
             )
@@ -89,75 +95,28 @@ fun ChatsScreen(
                 .background(SakanakColors.BackgroundMain)
                 .padding(innerPadding)
         ) {
-            // Header AI Info Card & Actions
+            // Assistant description
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = SakanakColors.PrimaryDark)
+                colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SupportAgent,
-                            contentDescription = "SAKANAK AI Support",
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "دعم سكنك الذكي SAKANAK AI",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    fontSize = 15.sp
-                                )
-                            )
-                        }
-                        Text(
-                            text = "🤖 متصل 24/7 • إجابات فورية واستشارات سكنية",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 11.sp
-                            )
-                        )
-                    }
-
-                    IconButton(
-                        onClick = viewModel::clearChat
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = "Clear Chat",
-                            tint = Color.White
-                        )
-                    }
-                }
+                Text(
+                    text = "Describe the place you want (Arabic or English). The assistant searches the listings and shows the closest matches.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = SakanakColors.TextSecondary
+                    ),
+                    modifier = Modifier.padding(14.dp)
+                )
             }
 
             // Quick Suggestion Chips
-            if (uiState.suggestedQuestions.isNotEmpty()) {
+            if (uiState.assistantTurns.isEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -204,32 +163,13 @@ fun ChatsScreen(
                     .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                uiState.messages.forEach { msg ->
-                    AiChatMessageBubble(message = msg)
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
-
-                if (uiState.isAiTyping) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = SakanakColors.Primary,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "🤖 مساعد سكنك الذكي يكتب الآن...",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = SakanakColors.TextMuted,
-                                fontSize = 12.sp
-                            )
-                        )
-                    }
+                uiState.assistantTurns.forEach { turn ->
+                    AssistantTurnCard(
+                        turn = turn,
+                        onPropertyClick = onNavigateToPropertyDetails,
+                        onFavoriteClick = viewModel::toggleFavorite
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
 
@@ -241,6 +181,20 @@ fun ChatsScreen(
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (uiState.assistantTurns.isNotEmpty()) {
+                    IconButton(
+                        onClick = viewModel::clearChat,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = "Clear",
+                            tint = SakanakColors.TextSecondary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+
                 Card(
                     modifier = Modifier
                         .weight(1f)
@@ -257,7 +211,7 @@ fun ChatsScreen(
                     ) {
                         if (uiState.currentMessageInput.isEmpty()) {
                             Text(
-                                text = "اسأل مساعد سكنك الذكي...",
+                                text = "مثال: سرير قريب من الجامعة بأقل من 2000",
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     color = SakanakColors.TextMuted,
                                     fontSize = 13.sp
@@ -270,7 +224,8 @@ fun ChatsScreen(
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = SakanakColors.TextPrimary,
-                                fontSize = 13.sp
+                                fontSize = 13.sp,
+                                textDirection = TextDirection.Content
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -286,7 +241,9 @@ fun ChatsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     IconButton(
-                        onClick = { viewModel.sendMessage() }
+                        onClick = { viewModel.sendMessage() },
+                        enabled = !uiState.assistantTurns.any { it.loading } &&
+                            uiState.currentMessageInput.trim().length >= 2
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
@@ -301,90 +258,159 @@ fun ChatsScreen(
     }
 }
 
-@Composable
-fun AiChatMessageBubble(message: ChatMessage) {
-    val isMe = message.isFromMe
 
-    Row(
+
+@Composable
+private fun AssistantTurnCard(
+    turn: AssistantTurn,
+    onPropertyClick: (String) -> Unit,
+    onFavoriteClick: (String) -> Unit
+) {
+    val rtl = turn.response?.language == "ar"
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (!isMe) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(SakanakColors.PrimaryLight),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.SupportAgent,
-                    contentDescription = null,
-                    tint = SakanakColors.Primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = SakanakColors.PrimaryDark),
+            modifier = Modifier.align(Alignment.End)
+        ) {
+            Text(
+                text = turn.query,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    textDirection = TextDirection.Content
+                ),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            )
         }
 
-        Card(
-            shape = RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = 16.dp,
-                bottomStart = if (isMe) 16.dp else 4.dp,
-                bottomEnd = if (isMe) 4.dp else 16.dp
-            ),
-            colors = CardDefaults.cardColors(
-                containerColor = if (isMe) SakanakColors.PrimaryDark else Color.White
-            ),
-            modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .border(
-                    width = if (isMe) 0.dp else 1.dp,
-                    color = SakanakColors.Border,
-                    shape = RoundedCornerShape(
-                        topStart = 16.dp,
-                        topEnd = 16.dp,
-                        bottomStart = if (isMe) 16.dp else 4.dp,
-                        bottomEnd = if (isMe) 4.dp else 16.dp
-                    )
-                )
+        CompositionLocalProvider(
+            LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                if (!isMe) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AutoAwesome,
+                    contentDescription = null,
+                    tint = SakanakColors.Secondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                if (turn.loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = SakanakColors.TextMuted
+                    )
+                    Text(
+                        text = "Searching...",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = SakanakColors.TextMuted
+                        )
+                    )
+                } else if (turn.error != null) {
+                    Text(
+                        text = turn.error,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = SakanakColors.Error
+                        )
+                    )
+                } else {
+                    turn.response?.message?.let { message ->
                         Text(
-                            text = "🤖 SAKANAK AI Support",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = SakanakColors.Primary,
-                                fontSize = 11.sp
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.SemiBold
                             )
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
                 }
+            }
+        }
 
-                Text(
-                    text = message.text,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = if (isMe) Color.White else SakanakColors.TextPrimary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = message.timestamp,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = if (isMe) Color.White.copy(alpha = 0.7f) else SakanakColors.TextMuted,
-                        fontSize = 10.sp
-                    ),
-                    modifier = Modifier.align(Alignment.End)
-                )
+        turn.response?.results?.let { results ->
+            if (results.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    results.forEach { result ->
+                        AssistantResultCard(
+                            result = result,
+                            onPropertyClick = onPropertyClick,
+                            onFavoriteClick = onFavoriteClick,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             }
         }
     }
 }
+
+@Composable
+private fun AssistantResultCard(
+    result: AssistantResult,
+    onPropertyClick: (String) -> Unit,
+    onFavoriteClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    when (result.type) {
+        AssistantResultType.APARTMENT -> result.property?.let { property ->
+            PropertyCard(
+                property = property,
+                onClick = { onPropertyClick(property.id) },
+                onFavoriteClick = { onFavoriteClick(property.id) },
+                modifier = modifier
+            )
+        }
+        AssistantResultType.BED -> result.property?.let { property ->
+            Column(
+                modifier = modifier,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                result.bed?.let { bed ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = SakanakColors.PrimaryLight)
+                    ) {
+                        Text(
+                            text = "Bed ${bed.label}${bed.roomName?.let { " • $it" }.orEmpty()} • ${formatPrice(bed.price)}/mo",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+                PropertyCard(
+                    property = property,
+                    onClick = { onPropertyClick(property.id) },
+                    onFavoriteClick = { onFavoriteClick(property.id) }
+                )
+            }
+        }
+        AssistantResultType.FAQ -> result.faq?.let { faq ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                modifier = modifier
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = faq.question,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = faq.answer,
+                        style = MaterialTheme.typography.bodySmall.copy(color = SakanakColors.TextSecondary)
+                    )
+                }
+            }
+        }
+    }
+}
+

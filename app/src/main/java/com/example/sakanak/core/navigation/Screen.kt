@@ -38,7 +38,6 @@ sealed class Screen(val route: String) {
     }
     data object OwnerRequests : Screen("owner_requests")
     data object OwnerTenants : Screen("owner_tenants")
-    data object OwnerChats : Screen("owner_chats")
     data object OwnerNotifications : Screen("owner_notifications")
     data object OwnerProfile : Screen("owner_profile")
 }

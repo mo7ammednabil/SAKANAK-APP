@@ -3,8 +3,6 @@ package com.example.sakanak.feature.student.propertydetails
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Bathtub
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Check
@@ -39,25 +36,21 @@ import androidx.compose.material.icons.filled.DoorFront
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalLaundryService
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.SmokeFree
-import androidx.compose.material.icons.filled.VolumeMute
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,7 +60,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +73,7 @@ import coil.compose.AsyncImage
 import com.example.sakanak.R
 import com.example.sakanak.core.common.formatPrice
 import com.example.sakanak.domain.model.AvailableBed
+import com.example.sakanak.ui.components.FullScreenPhotoViewer
 import com.example.sakanak.ui.components.SakanakBadge
 import com.example.sakanak.ui.components.SakanakButton
 import com.example.sakanak.ui.components.StudentTopAppBar
@@ -155,6 +153,8 @@ fun PropertyDetailsScreen(
                 Text("Loading property details...")
             }
         } else {
+            var fullScreenImageIndex by remember { mutableStateOf<Int?>(null) }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -171,6 +171,7 @@ fun PropertyDetailsScreen(
                         .fillMaxWidth()
                         .height(240.dp)
                         .clip(RoundedCornerShape(20.dp))
+                        .clickable { fullScreenImageIndex = pagerState.currentPage }
                 ) {
                     if (property.images.isNotEmpty()) {
                         HorizontalPager(
@@ -708,6 +709,14 @@ fun PropertyDetailsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
+            }
+
+            fullScreenImageIndex?.let { index ->
+                FullScreenPhotoViewer(
+                    images = if (property.images.isNotEmpty()) property.images else listOf(""),
+                    initialPage = index,
+                    onDismiss = { fullScreenImageIndex = null }
+                )
             }
         }
     }

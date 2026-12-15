@@ -16,6 +16,7 @@ import com.example.sakanak.data.remote.dto.UpdateProfileRequest
 import com.example.sakanak.data.repository.UserRepositoryImpl
 import com.example.sakanak.domain.repository.OwnerRepository
 import com.example.sakanak.domain.repository.UserRepository
+import com.example.sakanak.domain.model.UserRole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -81,6 +82,19 @@ class OwnerProfileViewModel(
 
     fun toggleLanguage() {
         _uiState.update { it.copy(isLanguageEnglish = !it.isLanguageEnglish) }
+    }
+
+    fun switchRole(onSuccess: (UserRole) -> Unit) {
+        viewModelScope.launch {
+            when (val result = userRepository.switchRole(UserRole.STUDENT)) {
+                is NetworkResult.Success -> onSuccess(result.data)
+                is NetworkResult.Error ->
+                    Log.e(TAG, "Failed to switch role: ${result.message}")
+                is NetworkResult.Exception ->
+                    Log.e(TAG, "Failed to switch role", result.throwable)
+                NetworkResult.Loading -> Unit
+            }
+        }
     }
 
     fun updateProfile(

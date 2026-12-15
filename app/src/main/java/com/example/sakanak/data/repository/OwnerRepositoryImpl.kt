@@ -1,12 +1,14 @@
 package com.example.sakanak.data.repository
 
 import com.example.sakanak.core.di.NetworkModule
+import com.example.sakanak.core.common.UniversityMapper
 import com.example.sakanak.core.network.Outcome
 import com.example.sakanak.data.mapper.BackendMappers.toDomainActivity
 import com.example.sakanak.data.mapper.BackendMappers.toDomainNotification
 import com.example.sakanak.data.mapper.BackendMappers.toDomainOwnerRequest
 import com.example.sakanak.data.mapper.BackendMappers.toDomainStats
 import com.example.sakanak.data.mapper.BackendMappers.toImageUrlOrNull
+import com.example.sakanak.data.mapper.BackendMappers.toDisplayLabel
 import com.example.sakanak.data.mapper.BackendMappers.toOwnerProperty
 import com.example.sakanak.data.mapper.BackendMappers.toOwnerRooms
 import okhttp3.MultipartBody
@@ -18,14 +20,13 @@ import com.example.sakanak.data.remote.dto.BedStatusDto
 import com.example.sakanak.data.remote.dto.CreatePropertyRequest
 import com.example.sakanak.data.remote.dto.DeletePhotosRequest
 import com.example.sakanak.data.remote.dto.HouseRuleDto
+import com.example.sakanak.data.remote.dto.GenderPolicyDto
 import com.example.sakanak.data.remote.dto.LatLngDto
 import com.example.sakanak.data.remote.dto.PropertyTypeDto
 import com.example.sakanak.data.remote.dto.UpdatePropertyRequest
 import com.example.sakanak.domain.model.AddPropertyFormState
 import com.example.sakanak.domain.model.BedStatus
 import com.example.sakanak.domain.model.BookingRequestStatus
-import com.example.sakanak.domain.model.ChatItem
-import com.example.sakanak.domain.model.ChatMessage
 import com.example.sakanak.domain.model.NotificationItem
 import com.example.sakanak.domain.model.OwnerActivityItem
 import com.example.sakanak.domain.model.OwnerBed
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -49,6 +51,8 @@ class OwnerRepositoryImpl(
 ) : OwnerRepository {
 
     private val propertiesRefreshTrigger = MutableStateFlow(0)
+    private val notificationsRefreshTrigger = MutableStateFlow(0)
+    private val notificationError = MutableStateFlow<String?>(null)
 
     // Local in-memory state for unit testing & local updates
     private val _testProperties = MutableStateFlow<List<OwnerProperty>>(emptyList())
@@ -56,9 +60,6 @@ class OwnerRepositoryImpl(
     private val _testTenants = MutableStateFlow<List<TenantInfo>>(emptyList())
     private val _notifications = MutableStateFlow<List<NotificationItem>>(emptyList())
 
-    // Local in-memory chats
-    private val _chats = MutableStateFlow<List<ChatItem>>(emptyList())
-    private val _chatMessagesMap = MutableStateFlow<Map<String, List<ChatMessage>>>(emptyMap())
 
     override fun getDashboardStats(): Flow<OwnerDashboardStats> = flow {
         val remote = remoteDataSource ?: run {
@@ -147,6 +148,7 @@ class OwnerRepositoryImpl(
                     title = d.title,
                     description = d.description.orEmpty(),
                     priceEgp = d.price,
+                    propertyType = d.type.toDisplayLabel(),
                     status = when (d.status.wire) {
                         "active" -> OwnerPropertyStatus.ACTIVE
                         "underReview" -> OwnerPropertyStatus.UNDER_REVIEW
@@ -159,6 +161,7 @@ class OwnerRepositoryImpl(
                     governorate = d.city.orEmpty(),
                     university = d.university.orEmpty(),
                     distanceText = d.distanceMinutes?.let { "$it min to campus" }.orEmpty(),
+                    distanceMinutes = d.distanceMinutes,
                     bedroomsCount = d.bedrooms,
                     totalBeds = d.bedsTotal,
                     bathroomsCount = d.bathrooms,
@@ -166,6 +169,11 @@ class OwnerRepositoryImpl(
                     hasAc = d.amenities.contains(AmenityDto.AC),
                     hasWifi = d.amenities.contains(AmenityDto.WIFI),
                     rooms = rooms,
+                    amenities = d.amenities.map { it.toDisplayLabel() },
+                    houseRules = d.houseRules.map { it.toDisplayLabel() },
+                    genderPolicy = d.genderPolicy.wire,
+                    quietHoursFrom = d.quietHoursFrom,
+                    images = d.photos.mapNotNull { it.toImageUrlOrNull() },
                     latitude = d.location?.lat,
                     longitude = d.location?.lng
                 )
@@ -231,43 +239,28 @@ class OwnerRepositoryImpl(
         }
     }
 
-    override fun getOwnerChats(): Flow<List<ChatItem>> = _chats.asStateFlow()
-
-    override fun getOwnerChatMessages(chatId: String): Flow<List<ChatMessage>> = flow {
-        emit(_chatMessagesMap.value[chatId] ?: emptyList())
-    }
-
-    override suspend fun sendMessage(chatId: String, text: String): Result<Unit> {
-        val trimmed = text.trim()
-        if (trimmed.isBlank()) {
-            return Result.failure(IllegalArgumentException("Message cannot be empty"))
-        }
-        val currentMsgs = _chatMessagesMap.value[chatId] ?: emptyList()
-        val newMsg = ChatMessage(
-            id = "msg_${System.currentTimeMillis()}",
-            senderName = "Me",
-            text = trimmed,
-            timestamp = "Just now",
-            isFromMe = true
-        )
-        _chatMessagesMap.update { it + (chatId to (currentMsgs + newMsg)) }
-        return Result.success(Unit)
-    }
-
-    override fun getOwnerNotifications(): Flow<List<NotificationItem>> = flow {
-        val remote = remoteDataSource ?: run {
-            emit(_notifications.value)
-            return@flow
-        }
-        val outcome = remote.getNotifications(filter = "all", page = 1, limit = 50)
-        if (outcome is Outcome.Ok) {
-            val list = outcome.value.data.map { it.toDomainNotification() }
-            _notifications.value = list
-            emit(list)
-        } else {
-            emit(_notifications.value)
+    override fun getOwnerNotifications(): Flow<List<NotificationItem>> {
+        return notificationsRefreshTrigger.flatMapLatest {
+            flow {
+                val remote = remoteDataSource ?: run {
+                    emit(_notifications.value)
+                    return@flow
+                }
+                val outcome = remote.getNotifications(filter = "all", page = 1, limit = 50)
+                if (outcome is Outcome.Ok) {
+                    notificationError.value = null
+                    val list = outcome.value.data.map { it.toDomainNotification() }
+                    _notifications.value = list
+                    emit(list)
+                } else {
+                    notificationError.value = (outcome as Outcome.Fail).error.errorMessage
+                    emit(emptyList())
+                }
+            }
         }
     }
+
+    override fun getOwnerNotificationError(): Flow<String?> = notificationError.asStateFlow()
 
     override suspend fun approveBookingRequest(requestId: String): Result<Unit> {
         val remote = remoteDataSource ?: run {
@@ -461,16 +454,38 @@ class OwnerRepositoryImpl(
 
         val remote = remoteDataSource ?: run {
             val newId = "p_${System.currentTimeMillis()}"
-            val roomCount = formState.bedroomsCount.coerceAtLeast(1)
-            val totalBeds = formState.totalBedsCount.coerceAtLeast(roomCount)
-            val baseBedsPerRoom = totalBeds / roomCount
-            val remainder = totalBeds % roomCount
-            val generatedRooms = (1..roomCount).map { r ->
-                val bedsInRoom = baseBedsPerRoom + if (r <= remainder) 1 else 0
-                val beds = (1..bedsInRoom).map { b ->
-                    OwnerBed("b_${r}_$b", "Bed $b", "Room $r", BedStatus.AVAILABLE, price)
+            val localRooms = formState.rooms.ifEmpty {
+                val roomCount = formState.bedroomsCount.coerceAtLeast(1)
+                val totalBeds = formState.totalBedsCount.coerceAtLeast(roomCount)
+                val baseBedsPerRoom = totalBeds / roomCount
+                val remainder = totalBeds % roomCount
+                (1..roomCount).map { roomIndex ->
+                    val bedsInRoom = baseBedsPerRoom + if (roomIndex <= remainder) 1 else 0
+                    com.example.sakanak.domain.model.AddPropertyRoom(
+                        name = "Room $roomIndex",
+                        beds = (1..bedsInRoom).map {
+                            com.example.sakanak.domain.model.AddPropertyBed(price)
+                        }
+                    )
                 }
-                OwnerRoom("r_$r", "Room $r", bedsInRoom, "Standard", beds)
+            }
+            val generatedRooms = localRooms.mapIndexed { roomIndex, room ->
+                val beds = room.beds.mapIndexed { bedIndex, bed ->
+                    OwnerBed(
+                        "b_${roomIndex}_$bedIndex",
+                        bed.label ?: "Bed ${bedIndex + 1}",
+                        room.name,
+                        BedStatus.AVAILABLE,
+                        bed.priceEgp
+                    )
+                }
+                OwnerRoom(
+                    "r_$roomIndex",
+                    room.name,
+                    beds.size,
+                    "Standard",
+                    beds
+                )
             }
             val newProp = OwnerProperty(
                 id = newId,
@@ -479,8 +494,8 @@ class OwnerRepositoryImpl(
                 address = formState.address,
                 area = formState.areaDistrict,
                 city = formState.city,
-                bedroomsCount = roomCount,
-                totalBeds = totalBeds,
+                bedroomsCount = generatedRooms.size,
+                totalBeds = generatedRooms.sumOf { it.beds.size },
                 bathroomsCount = formState.bathroomsCount,
                 rooms = generatedRooms
             )
@@ -518,7 +533,7 @@ class OwnerRepositoryImpl(
         val houseRulesList = formState.houseRules.mapNotNull { mapHouseRuleToDto(it) }.ifEmpty { null }
         val mappedUniv = mapUniversityToWire(formState.universityProximity)
 
-        remote.updateProperty(
+        val detailsOutcome = remote.updateProperty(
             propertyId,
             UpdatePropertyRequest(
                 description = formState.description.trim().ifEmpty { null },
@@ -527,42 +542,66 @@ class OwnerRepositoryImpl(
                 city = formState.city.trim().ifEmpty { null },
                 address = formState.address.trim().ifEmpty { null },
                 location = location,
+                distanceMinutes = formState.distanceMinutes,
+                genderPolicy = when (formState.genderPolicy.lowercase()) {
+                    "male" -> GenderPolicyDto.MALE
+                    "female" -> GenderPolicyDto.FEMALE
+                    else -> GenderPolicyDto.ANY
+                },
                 bathrooms = formState.bathroomsCount,
                 amenities = amenitiesList,
-                houseRules = houseRulesList
+                houseRules = houseRulesList,
+                quietHoursFrom = formState.quietHoursFrom
+                    .takeIf { formState.houseRules.any { it.contains("quiet", ignoreCase = true) } }
             )
         )
+        if (detailsOutcome is Outcome.Fail) {
+            return Result.failure(Exception(detailsOutcome.error.errorMessage))
+        }
 
         // Step 3: Add rooms and beds
-        val roomCount = formState.bedroomsCount.coerceAtLeast(1)
-        val totalBeds = formState.totalBedsCount.coerceAtLeast(roomCount)
-        val baseBedsPerRoom = totalBeds / roomCount
-        val remainder = totalBeds % roomCount
-
-        var globalBedIndex = 0
-        for (r in 1..roomCount) {
-            val bedsInRoomCount = baseBedsPerRoom + if (r <= remainder) 1 else 0
-            val bedInputs = (0 until bedsInRoomCount).map {
-                val label = if (globalBedIndex < 26) ('A' + globalBedIndex).toString() else (globalBedIndex + 1).toString()
-                globalBedIndex++
-                BedInput(price = price, label = label)
+        val rooms = formState.rooms.ifEmpty {
+            val roomCount = formState.bedroomsCount.coerceAtLeast(1)
+            val totalBeds = formState.totalBedsCount.coerceAtLeast(roomCount)
+            val baseBedsPerRoom = totalBeds / roomCount
+            val remainder = totalBeds % roomCount
+            (1..roomCount).map { roomIndex ->
+                val bedsInRoomCount = baseBedsPerRoom + if (roomIndex <= remainder) 1 else 0
+                com.example.sakanak.domain.model.AddPropertyRoom(
+                    name = "Room $roomIndex",
+                    beds = (1..bedsInRoomCount).map {
+                        com.example.sakanak.domain.model.AddPropertyBed(price)
+                    }
+                )
             }
-            remote.addRoom(
+        }
+
+        for (room in rooms) {
+            val roomOutcome = remote.addRoom(
                 propertyId,
                 AddRoomRequest(
-                    name = "Room $r",
-                    beds = bedInputs
+                    name = room.name,
+                    beds = room.beds.map { BedInput(price = it.priceEgp, label = it.label) }
                 )
             )
+            if (roomOutcome is Outcome.Fail) {
+                return Result.failure(Exception(roomOutcome.error.errorMessage))
+            }
         }
 
         // Step 4: Upload photos if any provided
         if (photoParts.isNotEmpty()) {
-            remote.uploadPropertyPhotos(propertyId, photoParts)
+            val photoOutcome = remote.uploadPropertyPhotos(propertyId, photoParts)
+            if (photoOutcome is Outcome.Fail) {
+                return Result.failure(Exception(photoOutcome.error.errorMessage))
+            }
         }
 
         // Step 5: Submit property for admin review
-        remote.submitProperty(propertyId)
+        val submitOutcome = remote.submitProperty(propertyId)
+        if (submitOutcome is Outcome.Fail) {
+            return Result.failure(Exception(submitOutcome.error.errorMessage))
+        }
 
         propertiesRefreshTrigger.update { it + 1 }
         return Result.success(propertyId)
@@ -607,16 +646,42 @@ class OwnerRepositoryImpl(
             return Result.success(Unit)
         }
 
+        val mappedUniversity = UniversityMapper.toWire(property.university)
+        val propertyType = if (property.propertyType.contains("shared", ignoreCase = true)) {
+            PropertyTypeDto.SHARED_ROOM
+        } else {
+            PropertyTypeDto.APARTMENT
+        }
+        val genderPolicy = when (property.genderPolicy.lowercase()) {
+            "male" -> GenderPolicyDto.MALE
+            "female" -> GenderPolicyDto.FEMALE
+            else -> GenderPolicyDto.ANY
+        }
+        val amenities = property.amenities.mapNotNull { mapAmenityToDto(it) }
+        val houseRules = property.houseRules.mapNotNull { mapHouseRuleToDto(it) }
+        val location = if (property.latitude != null && property.longitude != null) {
+            LatLngDto(property.latitude, property.longitude)
+        } else null
+
         val outcome = remote.updateProperty(
             property.id,
             UpdatePropertyRequest(
                 title = property.title.trim().ifEmpty { null },
+                type = propertyType,
                 price = property.priceEgp.takeIf { it > 0 },
                 description = property.description.trim().ifEmpty { null },
+                university = mappedUniversity,
                 area = property.area.trim().ifEmpty { null },
                 city = property.city.trim().ifEmpty { null },
+                distanceMinutes = property.distanceMinutes,
                 address = property.address.trim().ifEmpty { null },
-                bathrooms = property.bathroomsCount
+                location = location,
+                genderPolicy = genderPolicy,
+                bathrooms = property.bathroomsCount.takeIf { it >= 0 },
+                amenities = amenities,
+                houseRules = houseRules,
+                quietHoursFrom = property.quietHoursFrom
+                    ?.takeIf { property.houseRules.any { it.contains("quiet", ignoreCase = true) } }
             )
         )
         return when (outcome) {
@@ -629,53 +694,45 @@ class OwnerRepositoryImpl(
     }
 
     override suspend fun markNotificationAsRead(notificationId: String): Result<Unit> {
-        remoteDataSource?.markNotificationRead(notificationId)
+        val remote = remoteDataSource
+        if (remote != null) {
+            val outcome = remote.markNotificationRead(notificationId)
+            if (outcome is Outcome.Fail) {
+                notificationError.value = outcome.error.errorMessage
+                return Result.failure(Exception(outcome.error.errorMessage))
+            }
+        }
+        notificationError.value = null
         _notifications.update { list -> list.map { if (it.id == notificationId) it.copy(isRead = true) else it } }
+        notificationsRefreshTrigger.update { it + 1 }
         return Result.success(Unit)
     }
 
     override suspend fun markAllNotificationsAsRead(): Result<Unit> {
-        remoteDataSource?.markAllNotificationsRead()
+        val remote = remoteDataSource
+        if (remote != null) {
+            val outcome = remote.markAllNotificationsRead()
+            if (outcome is Outcome.Fail) {
+                notificationError.value = outcome.error.errorMessage
+                return Result.failure(Exception(outcome.error.errorMessage))
+            }
+        }
+        notificationError.value = null
         _notifications.update { list -> list.map { it.copy(isRead = true) } }
+        notificationsRefreshTrigger.update { it + 1 }
         return Result.success(Unit)
     }
 
-    override suspend fun deleteNotification(notificationId: String): Result<Unit> {
-        _notifications.update { list -> list.filterNot { it.id == notificationId } }
-        return Result.success(Unit)
-    }
-
-    override suspend fun restoreNotification(notification: NotificationItem, index: Int): Result<Unit> {
+    fun restoreNotification(notification: NotificationItem, index: Int) {
         _notifications.update { list ->
             val mutable = list.toMutableList()
             if (index in 0..mutable.size) mutable.add(index, notification) else mutable.add(notification)
             mutable
         }
-        return Result.success(Unit)
     }
 
-    private fun mapUniversityToWire(universityName: String?): String? {
-        if (universityName.isNullOrBlank()) return null
-        val lower = universityName.lowercase()
-        return when {
-            lower.contains("cairo") -> "cairo_univ"
-            lower.contains("alex") -> "alex_univ"
-            lower.contains("ain") || lower.contains("shams") -> "ain_shams"
-            lower.contains("mansoura") -> "mansoura_univ"
-            lower.contains("tanta") -> "tanta_univ"
-            lower.contains("zagazig") -> "zagazig_univ"
-            lower.contains("assiut") -> "assiut_univ"
-            lower.contains("helwan") -> "helwan_univ"
-            lower.contains("nuba") -> "du_nuba"
-            lower.contains("benha") -> "benha_univ"
-            lower.contains("fayoum") -> "fayoum_univ"
-            lower.contains("minia") -> "minia_univ"
-            lower.contains("sohag") -> "sohag_univ"
-            lower.contains("aswan") -> "aswan_univ"
-            lower.contains("suez") -> "suez_univ"
-            else -> "other"
-        }
-    }
+    private fun mapUniversityToWire(universityName: String?): String? =
+        UniversityMapper.toWire(universityName)
 
     private fun mapAmenityToDto(amenity: String): AmenityDto? {
         val lower = amenity.lowercase()

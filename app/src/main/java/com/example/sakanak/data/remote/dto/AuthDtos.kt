@@ -9,8 +9,7 @@ data class SignupRequest(
     val fullName: String,
     val email: String,
     val phone: String,
-    val password: String,
-    @SerializedName("FCM") val fcmToken: String? = null
+    val password: String
 )
 
 data class ConfirmOtpRequest(

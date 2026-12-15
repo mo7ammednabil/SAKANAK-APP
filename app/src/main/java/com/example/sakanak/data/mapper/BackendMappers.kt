@@ -1,7 +1,11 @@
 package com.example.sakanak.data.mapper
 
 import com.example.sakanak.core.common.Constants
+import com.example.sakanak.core.common.formatRelativeTime
 import com.example.sakanak.data.remote.dto.ActivityDto
+import com.example.sakanak.data.remote.dto.AssistantSearchDto
+import com.example.sakanak.data.remote.dto.AssistantResultDto
+import com.example.sakanak.data.remote.dto.AssistantTypeDto
 import com.example.sakanak.data.remote.dto.AmenityDto
 import com.example.sakanak.data.remote.dto.AuthUserDto
 import com.example.sakanak.data.remote.dto.BackendGender
@@ -23,6 +27,11 @@ import com.example.sakanak.data.remote.dto.PropertyDetailsDto
 import com.example.sakanak.data.remote.dto.PropertyStatusDto
 import com.example.sakanak.data.remote.dto.PropertyTypeDto
 import com.example.sakanak.domain.model.AvailableBed
+import com.example.sakanak.domain.model.AssistantBed
+import com.example.sakanak.domain.model.AssistantFaq
+import com.example.sakanak.domain.model.AssistantResult
+import com.example.sakanak.domain.model.AssistantResultType
+import com.example.sakanak.domain.model.AssistantSearchResponse
 import com.example.sakanak.domain.model.BedStatus
 import com.example.sakanak.domain.model.Booking
 import com.example.sakanak.domain.model.BookingRequestStatus
@@ -39,6 +48,7 @@ import com.example.sakanak.domain.model.OwnerPropertyStatus
 import com.example.sakanak.domain.model.OwnerRoom
 import com.example.sakanak.domain.model.Property
 import com.example.sakanak.domain.model.RoommateGroup
+import com.example.sakanak.domain.model.RoommateRequest
 import com.example.sakanak.domain.model.StudentProfile
 import com.example.sakanak.domain.model.TenantInfo
 import com.example.sakanak.domain.model.TenantStatus
@@ -46,6 +56,40 @@ import com.example.sakanak.domain.model.User
 import com.example.sakanak.domain.model.UserRole
 
 object BackendMappers {
+
+    fun AssistantSearchDto.toDomainAssistantSearch(): AssistantSearchResponse =
+        AssistantSearchResponse(
+            query = query,
+            language = language.wire,
+            message = message,
+            total = total,
+            results = results.map { it.toDomainAssistantResult() }
+        )
+
+    private fun AssistantResultDto.toDomainAssistantResult(): AssistantResult =
+        AssistantResult(
+            type = when (type) {
+                AssistantTypeDto.APARTMENT -> AssistantResultType.APARTMENT
+                AssistantTypeDto.BED -> AssistantResultType.BED
+                AssistantTypeDto.FAQ -> AssistantResultType.FAQ
+            },
+            property = property?.toDomainProperty(),
+            bed = bed?.let {
+                AssistantBed(
+                    id = it.id,
+                    label = it.label,
+                    price = it.price,
+                    roomName = it.roomName
+                )
+            },
+            faq = faq?.let {
+                AssistantFaq(
+                    id = it.id,
+                    question = it.question,
+                    answer = it.answer
+                )
+            }
+        )
 
     fun BackendRole.toDomainRole(): UserRole = when (this) {
         BackendRole.OWNER -> UserRole.PROPERTY_OWNER
@@ -179,6 +223,7 @@ object BackendMappers {
             governorate = city.orEmpty(),
             university = university.orEmpty(),
             distanceText = distanceMinutes?.let { "$it min to campus" }.orEmpty(),
+            distanceMinutes = distanceMinutes,
             bedroomsCount = bedrooms,
             bedsCount = bedsTotal,
             capacity = bedsTotal,
@@ -228,6 +273,7 @@ object BackendMappers {
             governorate = city.orEmpty(),
             university = university.orEmpty(),
             distanceText = distanceMinutes?.let { "$it min to campus" }.orEmpty(),
+            distanceMinutes = distanceMinutes,
             bedroomsCount = bedrooms,
             bedsCount = bedsTotal,
             bathroomsCount = bathrooms,
@@ -236,6 +282,8 @@ object BackendMappers {
             hasWifi = amenities.contains(AmenityDto.WIFI),
             amenities = amenities.map { it.toDisplayLabel() },
             houseRules = houseRules.map { it.toDisplayLabel() },
+            genderPolicy = genderPolicy.wire,
+            quietHoursFrom = quietHoursFrom,
             images = photos.mapNotNull { it.toImageUrlOrNull() },
             availableBeds = allBeds,
             landlord = landlordInfo,
@@ -250,6 +298,7 @@ object BackendMappers {
         id = id,
         title = title,
         priceEgp = price,
+        propertyType = type.toDisplayLabel(),
         status = status.toOwnerStatus(),
         isVerified = isVerified,
         address = area.orEmpty(),
@@ -258,6 +307,7 @@ object BackendMappers {
         governorate = city.orEmpty(),
         university = university.orEmpty(),
         distanceText = distanceMinutes?.let { "$it min to campus" }.orEmpty(),
+        distanceMinutes = distanceMinutes,
         bedroomsCount = bedrooms,
         totalBeds = bedsTotal,
         capacity = bedsTotal,
@@ -369,21 +419,30 @@ object BackendMappers {
 
     // ---------- Notification ----------
 
-    fun NotificationDto.toDomainNotification(): NotificationItem = NotificationItem(
-        id = id,
-        title = title,
-        description = body,
-        timestamp = createdAt,
-        isRead = isRead,
-        groupHeader = NotificationGroupHeader.TODAY,
-        iconType = when (type) {
-            NotificationTypeDto.BOOKING -> "booking_approved"
-            NotificationTypeDto.ROOMMATE -> "group_invite"
-            NotificationTypeDto.MESSAGE -> "message"
-            NotificationTypeDto.PROPERTY -> "verified"
-            NotificationTypeDto.SYSTEM -> "verified"
-        }
-    )
+    fun NotificationDto.toDomainNotification(): NotificationItem {
+        val today = java.time.LocalDate.now()
+        val createdDate = runCatching {
+            java.time.Instant.parse(createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        }.getOrNull()
+        return NotificationItem(
+            id = id,
+            title = title,
+            description = body,
+            timestamp = formatRelativeTime(createdAt),
+            isRead = isRead,
+            groupHeader = if (createdDate == today) NotificationGroupHeader.TODAY else NotificationGroupHeader.EARLIER,
+            iconType = when (type) {
+                NotificationTypeDto.BOOKING -> "booking_approved"
+                NotificationTypeDto.ROOMMATE -> "group_invite"
+                NotificationTypeDto.MESSAGE -> "message"
+                NotificationTypeDto.PROPERTY -> "verified"
+                NotificationTypeDto.SYSTEM -> "verified"
+            },
+            type = type.wire,
+            data = data.orEmpty(),
+            createdAt = createdAt
+        )
+    }
 
     // ---------- Community ----------
 
@@ -407,6 +466,16 @@ object BackendMappers {
                 .take(2)
                 .joinToString("")
         },
-        extraMembersCount = (maxMembers - members.size).coerceAtLeast(0)
+        extraMembersCount = (maxMembers - members.size).coerceAtLeast(0),
+        creatorId = creatorId,
+        membership = membership.wire,
+        pendingRequests = requests.orEmpty().map { request ->
+            RoommateRequest(
+                id = request.id,
+                fullName = request.fullName,
+                imageUrl = request.image.toImageUrlOrNull()
+            )
+        },
+        isFull = isFull
     )
 }

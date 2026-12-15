@@ -29,6 +29,7 @@ import com.example.sakanak.data.repository.StudentRepositoryImpl
 import com.example.sakanak.data.repository.UserRepositoryImpl
 import com.example.sakanak.domain.model.UserRole
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import com.example.sakanak.feature.auth.confirmemail.ConfirmEmailScreen
 import com.example.sakanak.feature.auth.confirmemail.ConfirmEmailViewModel
 import com.example.sakanak.feature.auth.forgotpassword.ForgotPasswordScreen
@@ -85,7 +86,8 @@ fun NavHostController.safePopBackStack() {
 @Composable
 fun NavGraph(
     modifier: Modifier = Modifier,
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    initialNotificationPayload: Map<String, String> = emptyMap()
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -106,9 +108,33 @@ fun NavGraph(
                         popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
+
                 }
             }
         }
+    }
+
+    LaunchedEffect(initialNotificationPayload) {
+        if (initialNotificationPayload.isEmpty()) return@LaunchedEffect
+        navController.currentBackStackEntryFlow.first {
+            it.destination.route != Screen.Splash.route
+        }
+        val role = userPreferencesRepository.savedRole.first()
+        val notificationType = initialNotificationPayload["type"]
+            ?: initialNotificationPayload["notification_type"]
+        navController.safeNavigate(
+            if (role == UserRole.PROPERTY_OWNER.name) {
+                Screen.OwnerHome.route
+            } else {
+                when (notificationType) {
+                    "booking" -> Screen.Bookings.route
+                    "roommate" -> Screen.Community.route
+                    "message" -> Screen.Chats.route
+                    "property" -> Screen.Explore.route
+                    else -> Screen.Notifications.route
+                }
+            }
+        )
     }
 
     NavHost(
@@ -162,7 +188,9 @@ fun NavGraph(
                         LoginViewModel(
                             userRepository,
                             userPreferencesRepository,
-                            fcmTokenProvider = { FcmTokenManager.fetchFcmToken(context.applicationContext) }
+                            fcmTokenProvider = {
+                                FcmTokenManager.fetchFcmToken(context.applicationContext)
+                            }
                         ) as T
                 }
             )
@@ -190,8 +218,7 @@ fun NavGraph(
                     override fun <T : ViewModel> create(modelClass: Class<T>): T =
                         SignupViewModel(
                             userRepository,
-                            userPreferencesRepository,
-                            fcmTokenProvider = { FcmTokenManager.fetchFcmToken(context.applicationContext) }
+                            userPreferencesRepository
                         ) as T
                 }
             )
@@ -226,8 +253,8 @@ fun NavGraph(
             )
             ConfirmEmailScreen(
                 viewModel = confirmEmailViewModel,
-                onVerificationSuccess = { role ->
-                    navController.safeNavigate(routeForRole(role), popUpToRoute = Screen.Login.route)
+                onVerificationSuccess = {
+                    navController.safeNavigate(Screen.Login.route, popUpToRoute = Screen.Login.route)
                 },
                 onNavigateToLogin = {
                     navController.safeNavigate(Screen.Login.route, popUpToRoute = Screen.Login.route)
@@ -335,8 +362,8 @@ fun NavGraph(
             ChatsScreen(
                 viewModel = chatsViewModel,
                 onNavigateToRoute = { route -> navController.safeNavigate(route) },
-                onNavigateToChatDetail = { chatId ->
-                    navController.navigate(Screen.ChatDetail.createRoute(chatId))
+                onNavigateToPropertyDetails = { propertyId ->
+                    navController.navigate(Screen.PropertyDetails.createRoute(propertyId))
                 },
                 onNavigateToNotifications = { navController.safeNavigate(Screen.Notifications.route) },
                 onNavigateToProfile = { navController.safeNavigate(Screen.Profile.route) }
@@ -380,7 +407,10 @@ fun NavGraph(
 
         composable(Screen.Profile.route) {
             val profileViewModel: ProfileViewModel = viewModel(
-                factory = StudentViewModelFactory(studentRepository)
+                factory = StudentViewModelFactory(
+                    studentRepository,
+                    userRepository = userRepository
+                )
             )
             ProfileScreen(
                 viewModel = profileViewModel,
@@ -424,6 +454,8 @@ fun NavGraph(
         composable(Screen.OwnerHome.route) {
             OwnerHomeScreen(
                 ownerRepository = ownerRepository,
+                initialNotificationType = initialNotificationPayload["type"]
+                    ?: initialNotificationPayload["notification_type"],
                 onNavigateToStudentHome = {
                     coroutineScope.launch { userPreferencesRepository.saveRole(UserRole.STUDENT.name) }
                     navController.safeNavigate(Screen.StudentHome.route, popUpToRoute = Screen.OwnerHome.route)

@@ -66,6 +66,7 @@ data class OwnerProperty(
     val title: String,                 // e.g. "Dokki 2-Bedroom Apartment" / "Dokki Student Flat"
     val description: String = "",       // e.g. "Spacious 2BR apartment for students"
     val priceEgp: Int,                 // e.g. 4500
+    val propertyType: String = "Apartment",
     val status: OwnerPropertyStatus = OwnerPropertyStatus.ACTIVE,
     val isVerified: Boolean = false,
     val address: String,               // e.g. "12 El-Tahrir St, Dokki"
@@ -74,15 +75,17 @@ data class OwnerProperty(
     val governorate: String = "",
     val university: String = "",
     val distanceText: String = "",
+    val distanceMinutes: Int? = null,
     val bedroomsCount: Int = 0,
     val totalBeds: Int = 0,
     val bathroomsCount: Int = 0,
     val capacity: Int = 0,
-    val isFurnished: Boolean = false,
     val hasAc: Boolean = false,
     val hasWifi: Boolean = false,
     val amenities: List<String> = emptyList(),
     val houseRules: List<String> = emptyList(),
+    val genderPolicy: String = "any",
+    val quietHoursFrom: String? = null,
     val images: List<String> = emptyList(),
     val rooms: List<OwnerRoom> = emptyList(),
     val latitude: Double? = null,
@@ -141,6 +144,16 @@ data class OwnerActivityItem(
     val type: String = "booking"
 )
 
+data class AddPropertyBed(
+    val priceEgp: Int,
+    val label: String? = null
+)
+
+data class AddPropertyRoom(
+    val name: String,
+    val beds: List<AddPropertyBed>
+)
+
 data class AddPropertyFormState(
     val title: String = "",
     val description: String = "",
@@ -149,11 +162,11 @@ data class AddPropertyFormState(
     val universityProximity: String = "",
     val areaDistrict: String = "",
     val address: String = "",
-    val governorate: String = "",
     val city: String = "",
     val bedroomsCount: Int = 1,
     val totalBedsCount: Int = 1,
     val bathroomsCount: Int = 1,
+    val rooms: List<AddPropertyRoom> = emptyList(),
     val isFurnished: Boolean = false,
     val hasAc: Boolean = false,
     val hasWifi: Boolean = false,
@@ -162,6 +175,11 @@ data class AddPropertyFormState(
     val imageUrls: List<String> = emptyList(),
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val latitudeText: String = "",
+    val longitudeText: String = "",
+    val distanceMinutes: Int = 10,
+    val genderPolicy: String = "any",
+    val quietHoursFrom: String = "22:00",
     val liveLocationAddress: String? = null,
     val isLocationServicesEnabled: Boolean = true,
     val currentStep: Int = 1

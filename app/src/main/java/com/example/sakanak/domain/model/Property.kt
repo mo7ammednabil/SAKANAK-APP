@@ -33,6 +33,7 @@ data class Property(
     val governorate: String = "",
     val university: String = "",
     val distanceText: String,      // e.g. "6 min walk to Metro", "10 min from Cairo University"
+    val distanceMinutes: Int? = null,
     val bedroomsCount: Int = 0,
     val bedsCount: Int = 0,
     val bathroomsCount: Int = 0,
@@ -42,6 +43,8 @@ data class Property(
     val hasWifi: Boolean = false,
     val amenities: List<String> = emptyList(),
     val houseRules: List<String> = emptyList(),
+    val genderPolicy: String = "any",
+    val quietHoursFrom: String? = null,
     val images: List<String> = emptyList(),
     val availableBeds: List<AvailableBed> = emptyList(),
     val landlord: LandlordInfo? = null,

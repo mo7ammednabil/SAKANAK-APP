@@ -73,16 +73,12 @@ class StudentRepositoryTest {
     }
 
     @Test
-    fun deleteAndRestoreNotification_removesAndRestoresNotification() = runTest {
+    fun markNotificationAsRead_updatesBackendBackedState() = runTest {
         val notification = NotificationItem("n1", "Title", "Body", "now", false)
         repository.restoreNotification(notification, 0)
 
-        repository.deleteNotification(notification.id)
-        val afterDelete = repository.getNotifications().first()
-        assertTrue(afterDelete.none { it.id == notification.id })
-
-        repository.restoreNotification(notification, 0)
-        val afterRestore = repository.getNotifications().first()
-        assertTrue(afterRestore.any { it.id == notification.id })
+        val result = repository.markNotificationAsRead(notification.id)
+        assertTrue(result.isSuccess)
+        assertTrue(repository.getNotifications().first().single { it.id == notification.id }.isRead)
     }
 }

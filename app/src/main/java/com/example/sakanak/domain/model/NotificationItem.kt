@@ -13,5 +13,8 @@ data class NotificationItem(
     val isRead: Boolean = false,
     val groupHeader: NotificationGroupHeader = NotificationGroupHeader.TODAY,
     val iconType: String = "booking_approved", // "booking_approved", "group_invite", "price_drop", "message", "verified"
-    val actionText: String? = null // e.g. "Contact Unlocked", "View Invite"
+    val actionText: String? = null, // e.g. "Contact Unlocked", "View Invite"
+    val type: String = "system",
+    val data: Map<String, String> = emptyMap(),
+    val createdAt: String = timestamp
 )

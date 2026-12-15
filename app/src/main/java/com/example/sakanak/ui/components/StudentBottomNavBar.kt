@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Home
@@ -41,7 +41,7 @@ val bottomNavItems = listOf(
     BottomNavItem(Screen.StudentHome.route, "Home", Icons.Outlined.Home),
     BottomNavItem(Screen.Explore.route, "Explore", Icons.Outlined.Explore),
     BottomNavItem(Screen.Community.route, "Community", Icons.Outlined.Group),
-    BottomNavItem(Screen.Chats.route, "Chats", Icons.Outlined.ChatBubbleOutline),
+    BottomNavItem(Screen.Chats.route, "Assistant", Icons.Outlined.AutoAwesome),
     BottomNavItem(Screen.Profile.route, "Profile", Icons.Outlined.PersonOutline)
 )
 

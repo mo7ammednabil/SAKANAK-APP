@@ -2,17 +2,15 @@ package com.example.sakanak.feature.student.chats
 
 import com.example.sakanak.domain.model.ChatItem
 import com.example.sakanak.domain.model.ChatMessage
+import com.example.sakanak.domain.model.AssistantTurn
 
 data class ChatsUiState(
-    val messages: List<ChatMessage> = emptyList(),
-    val isAiTyping: Boolean = false,
     val currentMessageInput: String = "",
     val suggestedQuestions: List<String> = listOf(
-        "كيف يمكنني حجز غرفة عبر تطبيق سكنك؟",
-        "كيف أبحث عن سكن قريب من جامعتي؟",
-        "كيف أنضم لمجموعة شركاء سكن؟",
-        "كيف أتواصل مع صاحب العقار بعد الحجز؟",
-        "ما هي وسائل وتفاصيل الدعم الفني؟"
+        "عايز سرير متاح للطلاب الذكور قريب من جامعة دمنهور",
+        "شقة رخيصة فيها واي فاي ومكيف",
+        "Cheap shared room near campus",
+        "ازاي بدفع الإيجار؟"
     ),
     val backendNotice: String? = null,
     val isLoading: Boolean = false,
@@ -20,5 +18,11 @@ data class ChatsUiState(
     val activeChatMessages: List<ChatMessage> = emptyList(),
     val activeChat: ChatItem? = null,
     val searchQuery: String = "",
-    val selectedFilter: String = "All Chats"
+    val selectedFilter: String = "All Chats",
+    val assistantTurns: List<AssistantTurn> = emptyList(),
+    val assistantType: String = "",
+    val assistantUniversity: String = "",
+    val assistantMaxPrice: String = "",
+    val assistantGenderPolicy: String = "",
+    val assistantAvailableOnly: Boolean = false
 )

@@ -17,7 +17,6 @@ class SakanakFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        Log.d(TAG, "Refreshed FCM token: $token")
         FcmTokenManager.saveToken(token, applicationContext)
     }
 
@@ -44,11 +43,12 @@ class SakanakFirebaseMessagingService : FirebaseMessagingService() {
                 putExtra(key, value)
             }
         }
+        val notificationId = (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
         val pendingIntent = PendingIntent.getActivity(
             this,
-            0,
+            notificationId,
             intent,
-            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -61,7 +61,6 @@ class SakanakFirebaseMessagingService : FirebaseMessagingService() {
             .setContentIntent(pendingIntent)
             .build()
 
-        val notificationId = (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(notificationId, notification)
     }

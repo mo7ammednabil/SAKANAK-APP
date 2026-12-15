@@ -301,7 +301,7 @@ fun ProfileScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onSwitchToOwner() },
+                    .clickable { viewModel.switchRole { onSwitchToOwner() } },
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = SakanakColors.SecondaryLight)
             ) {

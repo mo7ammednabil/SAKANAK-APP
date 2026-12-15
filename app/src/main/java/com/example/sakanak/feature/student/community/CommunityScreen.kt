@@ -20,10 +20,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.LocationOn
@@ -35,8 +37,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -53,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,6 +69,8 @@ import com.example.sakanak.domain.model.RoommateGroup
 import com.example.sakanak.ui.components.SakanakBadge
 import com.example.sakanak.ui.components.StudentBottomNavBar
 import com.example.sakanak.ui.components.StudentTopAppBar
+import com.example.sakanak.ui.components.UNIVERSITIES
+import com.example.sakanak.ui.components.formatUniversityName
 import com.example.sakanak.ui.theme.SakanakColors
 import com.example.sakanak.ui.theme.SakanakDimens
 
@@ -259,7 +267,19 @@ fun CommunityScreen(
                 uiState.groups.forEach { group ->
                     RoommateGroupCard(
                         group = group,
-                        onJoinClick = { viewModel.joinGroup(group.id, group.title) }
+                        onActionClick = {
+                            when (group.membership) {
+                                "creator" -> viewModel.deleteGroup(group.id, group.title)
+                                "member", "requested" -> viewModel.leaveGroup(group.id, group.title)
+                                "none" -> viewModel.joinGroup(group.id, group.title)
+                            }
+                        },
+                        onAcceptRequest = { request ->
+                            viewModel.acceptRequest(group.id, request.id, request.fullName)
+                        },
+                        onDeclineRequest = { request ->
+                            viewModel.declineRequest(group.id, request.id, request.fullName)
+                        }
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -270,24 +290,98 @@ fun CommunityScreen(
     if (uiState.isCreateDialogVisible) {
         var title by remember { mutableStateOf("") }
         var area by remember { mutableStateOf("") }
-        var university by remember { mutableStateOf("") }
+        var university by remember { mutableStateOf("cairo_univ") }
         var price by remember { mutableStateOf("") }
         var description by remember { mutableStateOf("") }
+        var maxMembers by remember { mutableStateOf("4") }
+        var universityExpanded by remember { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { viewModel.toggleCreateDialog(false) },
-            title = { Text("Create Roommate Group", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            title = { Text("Create Roommate Group", fontWeight = FontWeight.Bold, color = SakanakColors.TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Group Title") }, singleLine = true)
-                    OutlinedTextField(value = area, onValueChange = { area = it }, label = { Text("Area") }, singleLine = true)
-                    OutlinedTextField(value = university, onValueChange = { university = it }, label = { Text("University") }, singleLine = true)
-                    OutlinedTextField(value = price, onValueChange = { price = it.filter { c -> c.isDigit() } }, label = { Text("Budget (EGP/mo)") }, singleLine = true)
-                    OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, maxLines = 2)
+                    uiState.errorMessage?.let { error ->
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = SakanakColors.Error
+                            )
+                        )
+                    }
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Group name") },
+                        singleLine = true
+                    )
+                    Box {
+                        OutlinedButton(
+                            onClick = { universityExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(formatUniversityName(university), modifier = Modifier.weight(1f))
+                            Icon(
+                                imageVector = Icons.Filled.ArrowDropDown,
+                                contentDescription = null
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = universityExpanded,
+                            onDismissRequest = { universityExpanded = false },
+                            containerColor = Color.White
+                        ) {
+                            UNIVERSITIES.forEach { key ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = formatUniversityName(key),
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                color = SakanakColors.TextPrimary
+                                            )
+                                        )
+                                    },
+                                    onClick = {
+                                        university = key
+                                        universityExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = area,
+                        onValueChange = { area = it },
+                        label = { Text("Area") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Description") },
+                        maxLines = 2
+                    )
+                    OutlinedTextField(
+                        value = price,
+                        onValueChange = { price = it.filter(Char::isDigit) },
+                        label = { Text("Rent per person (EGP)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = maxMembers,
+                        onValueChange = { maxMembers = it.filter(Char::isDigit) },
+                        label = { Text("Max members") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
                 }
             },
             confirmButton = {
-                Button(onClick = { viewModel.createGroup(title, area, university, price, description) }) {
+                Button(onClick = {
+                    viewModel.createGroup(title, university, area, description, price, maxMembers)
+                }) {
                     Text("Create")
                 }
             },
@@ -303,7 +397,9 @@ fun CommunityScreen(
 @Composable
 fun RoommateGroupCard(
     group: RoommateGroup,
-    onJoinClick: () -> Unit
+    onActionClick: () -> Unit,
+    onAcceptRequest: (com.example.sakanak.domain.model.RoommateRequest) -> Unit,
+    onDeclineRequest: (com.example.sakanak.domain.model.RoommateRequest) -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -419,73 +515,82 @@ fun RoommateGroupCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Member Avatar Pills
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    group.memberInitials.forEach { initials ->
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(SakanakColors.PrimaryLight)
-                                .border(1.dp, Color.White, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = initials,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = SakanakColors.Primary,
-                                    fontSize = 10.sp
-                                )
+            if (group.membership == "creator" && group.pendingRequests.isNotEmpty()) {
+                Text(
+                    text = "Pending requests",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = SakanakColors.TextPrimary
+                    )
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                group.pendingRequests.forEach { request ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = request.fullName,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = SakanakColors.TextSecondary
                             )
-                        }
-                        Spacer(modifier = Modifier.width((-4).dp))
-                    }
-
-                    if (group.extraMembersCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(SakanakColors.SurfaceSecondary)
-                                .border(1.dp, Color.White, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "+${group.extraMembersCount}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = SakanakColors.TextSecondary,
-                                    fontSize = 10.sp
-                                )
-                            )
+                        )
+                        Row {
+                            TextButton(onClick = { onAcceptRequest(request) }) {
+                                Text("Accept")
+                            }
+                            TextButton(onClick = { onDeclineRequest(request) }) {
+                                Text("Decline")
+                            }
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
-                // CTA Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val isRequested = group.membership == "requested"
                 Button(
-                    onClick = onJoinClick,
+                    onClick = onActionClick,
+                    enabled = group.membership != "full" && !group.isFull,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (group.badgeText == "1 Spot Left") SakanakColors.PrimaryLight else SakanakColors.PrimaryDark,
-                        contentColor = if (group.badgeText == "1 Spot Left") SakanakColors.Primary else Color.White
+                        containerColor = when {
+                            isRequested -> SakanakColors.PrimaryLight
+                            group.badgeText == "1 Spot Left" -> SakanakColors.PrimaryLight
+                            else -> SakanakColors.PrimaryDark
+                        },
+                        contentColor = when {
+                            isRequested -> SakanakColors.Primary
+                            group.badgeText == "1 Spot Left" -> SakanakColors.Primary
+                            else -> Color.White
+                        }
                     )
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = if (group.badgeText == "1 Spot Left") Icons.Filled.Visibility else Icons.Filled.GroupAdd,
+                            imageVector = when {
+                                isRequested -> Icons.Filled.CheckCircle
+                                group.badgeText == "1 Spot Left" -> Icons.Filled.Visibility
+                                else -> Icons.Filled.GroupAdd
+                            },
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (group.badgeText == "1 Spot Left") "View & Join" else "Request to Join",
+                            text = when (group.membership) {
+                                "creator" -> "Delete Group"
+                                "member" -> "Leave"
+                                "requested" -> "Request sent"
+                                "full" -> "Group Full"
+                                else -> if (group.badgeText == "1 Spot Left") "View & Join" else "Request to Join"
+                            },
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )

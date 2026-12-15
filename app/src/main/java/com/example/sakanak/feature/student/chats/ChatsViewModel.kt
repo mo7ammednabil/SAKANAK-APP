@@ -3,9 +3,11 @@ package com.example.sakanak.feature.student.chats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sakanak.domain.model.ChatMessage
+import com.example.sakanak.domain.model.AssistantSearchInput
+import com.example.sakanak.domain.model.AssistantResultType
+import com.example.sakanak.domain.model.AssistantTurn
 import com.example.sakanak.domain.repository.StudentRepository
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,11 +24,10 @@ class ChatsViewModel(
     private val _uiState = MutableStateFlow(ChatsUiState())
     val uiState: StateFlow<ChatsUiState> = _uiState.asStateFlow()
 
-    private var aiJob: Job? = null
     private var detailJob: Job? = null
+    private var turnCounter = 0L
 
     init {
-        initInitialAiMessages()
         loadChats()
     }
 
@@ -38,28 +39,10 @@ class ChatsViewModel(
         }
     }
 
-    private fun initInitialAiMessages() {
-        val welcomeMessages = listOf(
-            ChatMessage(
-                id = "ai_welcome_1",
-                senderName = "SAKANAK AI Support",
-                text = "مرحباً بك في دعم سكنك الذكي! 🤖 👋\nأنا مساعدك الذكي المتخصص لإجابة كافة استفساراتك حول السكن الطلابي والخدمات.",
-                timestamp = getCurrentTimestamp(),
-                isFromMe = false
-            ),
-            ChatMessage(
-                id = "ai_welcome_2",
-                senderName = "SAKANAK AI Support",
-                text = "كيف يمكنني مساعدتك اليوم؟ يمكنك اختيار أي سؤال من الأسئلة المقترحة أو كتابة استفسارك هنا مباشرة.",
-                timestamp = getCurrentTimestamp(),
-                isFromMe = false
-            )
-        )
-        _uiState.update { it.copy(messages = welcomeMessages, activeChatMessages = welcomeMessages) }
-    }
-
     fun onMessageInputChange(input: String) {
-        _uiState.update { it.copy(currentMessageInput = input, backendNotice = null) }
+        _uiState.update {
+            it.copy(currentMessageInput = input.take(300), backendNotice = null)
+        }
     }
 
     fun sendMessage(customText: String? = null) {
@@ -67,6 +50,10 @@ class ChatsViewModel(
         if (textToSend.isBlank()) return
 
         val trimmedText = textToSend.trim()
+        if (trimmedText.length < 2) {
+            _uiState.update { it.copy(backendNotice = "Enter at least 2 characters") }
+            return
+        }
         val activeChatId = _uiState.value.activeChat?.id
         if (activeChatId != null && customText == null) {
             _uiState.update { it.copy(currentMessageInput = "", backendNotice = "Messages are stored locally.") }
@@ -76,44 +63,61 @@ class ChatsViewModel(
             return
         }
 
-        val userMsg = ChatMessage(
-            id = "user_${System.currentTimeMillis()}",
-            senderName = "You",
-            text = trimmedText,
-            timestamp = getCurrentTimestamp(),
-            isFromMe = true
-        )
+        if (_uiState.value.assistantTurns.any { it.loading }) return
 
+        val turnId = ++turnCounter
         _uiState.update { state ->
-            val updatedMessages = (state.messages + userMsg).takeLast(10)
             state.copy(
-                messages = updatedMessages,
-                activeChatMessages = updatedMessages,
+                assistantTurns = state.assistantTurns + AssistantTurn(
+                    id = turnId,
+                    query = trimmedText,
+                    loading = true
+                ),
                 currentMessageInput = "",
-                isAiTyping = true,
                 backendNotice = null
             )
         }
 
-        aiJob?.cancel()
-        aiJob = viewModelScope.launch {
-            delay(500)
-            val replyText = generateAiResponse(trimmedText)
-            val aiMsg = ChatMessage(
-                id = "ai_${System.currentTimeMillis()}",
-                senderName = "SAKANAK AI Support",
-                text = replyText,
-                timestamp = getCurrentTimestamp(),
-                isFromMe = false
+        viewModelScope.launch {
+            val state = _uiState.value
+            val input = AssistantSearchInput(
+                query = trimmedText,
+                type = when (state.assistantType) {
+                    "apartment" -> AssistantResultType.APARTMENT
+                    "bed" -> AssistantResultType.BED
+                    "faq" -> AssistantResultType.FAQ
+                    else -> null
+                },
+                university = state.assistantUniversity.ifBlank { null },
+                maxPrice = state.assistantMaxPrice.toIntOrNull(),
+                genderPolicy = state.assistantGenderPolicy.ifBlank { null },
+                availableOnly = state.assistantAvailableOnly.takeIf { it },
+                limit = 5
             )
-
-            _uiState.update { state ->
-                val updatedMessages = (state.messages + aiMsg).takeLast(10)
-                state.copy(
-                    messages = updatedMessages,
-                    activeChatMessages = updatedMessages,
-                    isAiTyping = false
-                )
+            val result = studentRepository.searchWithAssistant(input)
+            result.onSuccess { response ->
+                _uiState.update { current ->
+                    current.copy(
+                        assistantTurns = current.assistantTurns.map { turn ->
+                            if (turn.id == turnId) {
+                                turn.copy(loading = false, response = response)
+                            } else turn
+                        }
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { current ->
+                    current.copy(
+                        assistantTurns = current.assistantTurns.map { turn ->
+                            if (turn.id == turnId) {
+                                turn.copy(
+                                    loading = false,
+                                    error = error.message ?: "Unable to search with the assistant"
+                                )
+                            } else turn
+                        }
+                    )
+                }
             }
         }
     }
@@ -123,9 +127,9 @@ class ChatsViewModel(
     }
 
     fun clearChat() {
-        aiJob?.cancel()
-        _uiState.update { it.copy(isAiTyping = false) }
-        initInitialAiMessages()
+        _uiState.update {
+            it.copy(assistantTurns = emptyList(), backendNotice = null)
+        }
     }
 
     fun loadChatDetail(chatId: String) {
@@ -152,30 +156,44 @@ class ChatsViewModel(
         _uiState.update { it.copy(selectedFilter = filter) }
     }
 
-    private fun generateAiResponse(query: String): String {
-        val q = query.lowercase(Locale.getDefault())
-        return when {
-            q.contains("حجز") || q.contains("غرفة") || q.contains("شقة") || q.contains("book") -> {
-                "طريقة الحجز عبر تطبيق سكنك 🏠:\n\n1️⃣ تصفح العقارات المتاحة في صفحة Explore.\n2️⃣ اختر الغرفة أو السرير المناسب واضغط على Request Booking.\n3️⃣ حدد تاريخ الانتقال ومدة العقد وأرسل الطلب.\n4️⃣ يمكنك متابعة حالة طلبك فوراً من تبويب Bookings."
+    fun updateAssistantType(value: String) {
+        _uiState.update { it.copy(assistantType = value) }
+    }
+
+    fun updateAssistantUniversity(value: String) {
+        _uiState.update { it.copy(assistantUniversity = value) }
+    }
+
+    fun updateAssistantMaxPrice(value: String) {
+        _uiState.update { it.copy(assistantMaxPrice = value.filter(Char::isDigit)) }
+    }
+
+    fun updateAssistantGenderPolicy(value: String) {
+        _uiState.update { it.copy(assistantGenderPolicy = value) }
+    }
+
+    fun toggleAssistantAvailableOnly() {
+        _uiState.update { it.copy(assistantAvailableOnly = !it.assistantAvailableOnly) }
+    }
+
+    fun toggleFavorite(propertyId: String) {
+        _uiState.update { current ->
+            val updatedTurns = current.assistantTurns.map { turn ->
+                val resp = turn.response
+                if (resp != null) {
+                    val updatedResults = resp.results.map { res ->
+                        val p = res.property
+                        if (p != null && p.id == propertyId) {
+                            res.copy(property = p.copy(isFavorite = !p.isFavorite))
+                        } else res
+                    }
+                    turn.copy(response = resp.copy(results = updatedResults))
+                } else turn
             }
-            q.contains("جامع") || q.contains("قريب") || q.contains("بحث") || q.contains("منطقة") || q.contains("جامعتي") -> {
-                "البحث عن سكن قريب من الجامعات 🎓:\n\n📍 يمكنك استخدام تصفية البحث في صفحة Explore لتحديد جامعتك (مثل جامعة القاهرة، عين شمس، الأزهر) أو منطقتك (الدقي، مدينة نصر، المعادي) للوصول لأفضل الخيارات المناسبة."
-            }
-            q.contains("شركاء") || q.contains("روم") || q.contains("مجموع") || q.contains("رفيق") || q.contains("roommate") -> {
-                "البحث عن شركاء سكن 👥:\n\nانتقل إلى تبويب Community للتعرف على مجموعات الطلاب والبحث عن رفقاء سكن متوافقين في نفس الجامعة أو المنطقة."
-            }
-            q.contains("مالك") || q.contains("صاحب") || q.contains("تواصل") || q.contains("رقم") || q.contains("هاتف") -> {
-                "التواصل مع صاحب العقار 📞:\n\nبمجرد موافقة صاحب العقار على طلب الحجز الخاص بك، سيظهر رقم هاتفه وزر الاتصال المباشر داخل صفحة Bookings."
-            }
-            q.contains("دعم") || q.contains("مشكل") || q.contains("شكوى") || q.contains("فني") || q.contains("support") -> {
-                "الدعم الفني والخدمة 🛡️:\n\nفريق دعم سكنك متواجد دائماً لمساعدتك!\n• البريد الإلكتروني: support@sakanak.app\n• الخط الساخن: 19800\nساعات العمل: 24/7 طوال الأسبوع."
-            }
-            q.contains("سعر") || q.contains("إيجار") || q.contains("دفع") || q.contains("تكلف") || q.contains("جنيه") -> {
-                "تفاصيل الإيجار والأسعار 💰:\n\nجميع الأسعار الموضحة بالجنيه المصري (EGP) وتحدد القيمة المكتوبة التكلفة الشهرية للسرير أو الشقة شاملة المرافق الموضحة."
-            }
-            else -> {
-                "شكرًا لتواصلك مع دعم سكنك الذكي 🤖!\n\nأنا هنا لمساعدتك في أي استفسارات تخص الحجوزات، البحث عن سكن، شركاء السكن، أو التواصل مع الدعم الفني."
-            }
+            current.copy(assistantTurns = updatedTurns)
+        }
+        viewModelScope.launch {
+            studentRepository.toggleFavorite(propertyId)
         }
     }
 

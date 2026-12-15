@@ -13,5 +13,6 @@ data class FilterOptions(
     val requiresWifi: Boolean = false,
     val requiresFurnished: Boolean = false,
     val selectedAmenities: Set<String> = emptySet(),
-    val housingPolicies: Set<String> = emptySet()
+    val housingPolicies: Set<String> = emptySet(),
+    val sort: String = "recommended"
 )

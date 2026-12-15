@@ -39,7 +39,7 @@ fun StudentTopAppBar(
     title: String = "SAKANAK",
     subtitle: String? = null,
     showBackButton: Boolean = false,
-    hasUnreadNotifications: Boolean = true,
+    hasUnreadNotifications: Boolean = false,
     onBackClick: (() -> Unit)? = null,
     onNotificationClick: (() -> Unit)? = null,
     onProfileClick: (() -> Unit)? = null,

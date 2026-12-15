@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+import kotlinx.coroutines.flow.update
+
 class FavoritesViewModel(
     private val studentRepository: StudentRepository
 ) : ViewModel() {
@@ -25,6 +27,9 @@ class FavoritesViewModel(
     }
 
     fun toggleFavorite(propertyId: String) {
+        _favorites.update { list ->
+            list.map { if (it.id == propertyId) it.copy(isFavorite = !it.isFavorite) else it }
+        }
         viewModelScope.launch {
             studentRepository.toggleFavorite(propertyId)
         }

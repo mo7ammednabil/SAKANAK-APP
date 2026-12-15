@@ -337,7 +337,7 @@ fun OwnerProfileScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onSwitchToStudentView() },
+                    .clickable { viewModel.switchRole { onSwitchToStudentView() } },
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = SakanakColors.SecondaryLight)
             ) {
@@ -399,16 +399,6 @@ fun OwnerProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    ProfileMenuRow(
-                        icon = Icons.AutoMirrored.Filled.HelpOutline,
-                        iconTint = SakanakColors.Primary,
-                        iconContainerColor = SakanakColors.PrimaryLight,
-                        title = "Help & Support",
-                        onClick = { onNavigateToTab(OwnerTab.CHATS) }
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
                     ProfileMenuRow(
                         icon = Icons.AutoMirrored.Filled.ExitToApp,
                         iconTint = SakanakColors.Error,

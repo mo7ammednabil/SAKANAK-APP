@@ -19,27 +19,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,37 +42,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sakanak.domain.model.NotificationItem
 import com.example.sakanak.ui.components.OwnerTopAppBar
 import com.example.sakanak.ui.theme.SakanakColors
-import kotlinx.coroutines.launch
 
 @Composable
 fun OwnerNotificationsScreen(
     viewModel: OwnerNotificationsViewModel,
     onNavigateBack: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onActionClick: (NotificationItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-
-    val onDeleteNotification: (NotificationItem) -> Unit = { item ->
-        viewModel.deleteNotification(item)
-        scope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            val result = snackbarHostState.showSnackbar(
-                message = "تم حذف الإشعار",
-                actionLabel = "تراجع",
-                duration = SnackbarDuration.Short
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                viewModel.undoDeleteNotification()
-            }
-        }
-    }
-
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             OwnerTopAppBar(
                 title = "Notifications",
@@ -129,6 +101,16 @@ fun OwnerNotificationsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            uiState.errorMessage?.let { error ->
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = SakanakColors.Error
+                    ),
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+            }
+
             if (uiState.notifications.isEmpty()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -152,51 +134,13 @@ fun OwnerNotificationsScreen(
             } else {
                 uiState.notifications.forEach { notification ->
                     key(notification.id) {
-                        val dismissState = rememberSwipeToDismissBoxState()
-
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            onDismiss = { dismissValue ->
-                                if ((dismissValue == SwipeToDismissBoxValue.StartToEnd) || (dismissValue == SwipeToDismissBoxValue.EndToStart)) {
-                                    onDeleteNotification(notification)
-                                }
-                            },
-                            backgroundContent = {
-                                val isDismissing = dismissState.targetValue != SwipeToDismissBoxValue.Settled
-                                val backgroundColor = if (isDismissing) SakanakColors.Error else Color.Transparent
-                                val alignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(backgroundColor)
-                                        .padding(horizontal = 20.dp),
-                                    contentAlignment = alignment
-                                ) {
-                                    if (isDismissing) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = Icons.Default.Delete,
-                                                contentDescription = "Delete",
-                                                tint = Color.White
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = "حذف",
-                                                color = Color.White,
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                                            )
-                                        }
-                                    }
-                                }
+                        OwnerNotificationCardItem(
+                            notification = notification,
+                            onClick = {
+                                viewModel.markAsRead(notification.id)
+                                onActionClick(notification)
                             }
-                        ) {
-                            OwnerNotificationCardItem(
-                                notification = notification,
-                                onClick = { viewModel.markAsRead(notification.id) }
-                            )
-                        }
+                        )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                 }

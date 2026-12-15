@@ -3,6 +3,7 @@ package com.example.sakanak.core.di
 import android.content.Context
 import coil.Coil
 import coil.ImageLoader
+import com.example.sakanak.core.common.Constants
 import com.example.sakanak.core.datastore.TokenStore
 import com.example.sakanak.core.network.ApiService
 import com.example.sakanak.core.network.AuthInterceptor
@@ -98,12 +99,16 @@ object NetworkModule {
         RetrofitClient.createOkHttpClient(
             authInterceptor = authInterceptor,
             tokenAuthenticator = tokenAuthenticator,
-            enableDebugLogging = true
+            enableDebugLogging = false
         )
     }
 
     val retrofit: Retrofit by lazy {
         RetrofitClient.createRetrofit(okHttpClient)
+    }
+
+    val assistantRetrofit: Retrofit by lazy {
+        RetrofitClient.createRetrofit(okHttpClient, Constants.ASSISTANT_BASE_URL)
     }
 
     // All 11 modular API interfaces covering all 66 backend endpoints (+ RefreshApi)
@@ -115,7 +120,7 @@ object NetworkModule {
     val bookingApi: BookingApi by lazy { retrofit.create(BookingApi::class.java) }
     val occupancyApi: OccupancyApi by lazy { retrofit.create(OccupancyApi::class.java) }
     val notificationApi: NotificationApi by lazy { retrofit.create(NotificationApi::class.java) }
-    val assistantApi: AssistantApi by lazy { retrofit.create(AssistantApi::class.java) }
+    val assistantApi: AssistantApi by lazy { assistantRetrofit.create(AssistantApi::class.java) }
     val communityApi: CommunityApi by lazy { retrofit.create(CommunityApi::class.java) }
     val adminApi: AdminApi by lazy { retrofit.create(AdminApi::class.java) }
 

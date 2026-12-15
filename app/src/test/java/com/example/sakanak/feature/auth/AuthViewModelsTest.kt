@@ -146,8 +146,7 @@ class AuthViewModelsTest {
             university: String?,
             faculty: String?,
             district: String?,
-            password: String,
-            fcmToken: String?
+            password: String
         ): NetworkResult<AuthUserDto> = NetworkResult.Success(
             AuthUserDto(id = "test_user", fullName = fullName, email = email)
         )

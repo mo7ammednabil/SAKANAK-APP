@@ -2,6 +2,7 @@ package com.example.sakanak.feature.owner
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,9 +15,6 @@ import com.example.sakanak.feature.owner.addproperty.AddPropertyScreen
 import com.example.sakanak.feature.owner.addproperty.AddPropertyViewModel
 import com.example.sakanak.feature.owner.bookingrequests.OwnerRequestsScreen
 import com.example.sakanak.feature.owner.bookingrequests.OwnerRequestsViewModel
-import com.example.sakanak.feature.owner.chats.OwnerChatDetailScreen
-import com.example.sakanak.feature.owner.chats.OwnerChatsScreen
-import com.example.sakanak.feature.owner.chats.OwnerChatsViewModel
 import com.example.sakanak.feature.owner.dashboard.OwnerDashboardScreen
 import com.example.sakanak.feature.owner.dashboard.OwnerDashboardViewModel
 import com.example.sakanak.feature.owner.editproperty.EditPropertyScreen
@@ -40,7 +38,6 @@ sealed interface OwnerSubDestination {
     data object AddProperty : OwnerSubDestination
     data object Tenants : OwnerSubDestination
     data object Notifications : OwnerSubDestination
-    data class ChatDetail(val chatId: String) : OwnerSubDestination
 }
 
 @Composable
@@ -48,10 +45,27 @@ fun OwnerHomeScreen(
     ownerRepository: OwnerRepository,
     onNavigateToStudentHome: () -> Unit,
     onNavigateToLogin: () -> Unit,
+    initialNotificationType: String? = null,
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableStateOf(OwnerTab.DASHBOARD) }
     var currentSubDestination by remember { mutableStateOf<OwnerSubDestination>(OwnerSubDestination.TabView) }
+
+    LaunchedEffect(initialNotificationType) {
+        if (initialNotificationType != null) {
+            selectedTab = when (initialNotificationType) {
+                "booking" -> OwnerTab.REQUESTS
+                "property" -> OwnerTab.PROPERTIES
+                "message" -> OwnerTab.DASHBOARD
+                else -> OwnerTab.DASHBOARD
+            }
+            currentSubDestination = if (initialNotificationType in setOf("booking", "property", "message")) {
+                OwnerSubDestination.TabView
+            } else {
+                OwnerSubDestination.Notifications
+            }
+        }
+    }
 
     val factory = remember(ownerRepository) { OwnerViewModelFactory(ownerRepository) }
 
@@ -94,18 +108,6 @@ fun OwnerHomeScreen(
                     OwnerRequestsScreen(
                         viewModel = requestsVm,
                         onNavigateToTab = { selectedTab = it },
-                        onNavigateToNotifications = { currentSubDestination = OwnerSubDestination.Notifications },
-                        onNavigateToProfile = { selectedTab = OwnerTab.PROFILE },
-                        modifier = modifier
-                    )
-                }
-
-                OwnerTab.CHATS -> {
-                    val chatsVm: OwnerChatsViewModel = viewModel(factory = factory)
-                    OwnerChatsScreen(
-                        viewModel = chatsVm,
-                        onNavigateToTab = { selectedTab = it },
-                        onNavigateToChatDetail = { id -> currentSubDestination = OwnerSubDestination.ChatDetail(id) },
                         onNavigateToNotifications = { currentSubDestination = OwnerSubDestination.Notifications },
                         onNavigateToProfile = { selectedTab = OwnerTab.PROFILE },
                         modifier = modifier
@@ -166,8 +168,9 @@ fun OwnerHomeScreen(
                 viewModel = addVm,
                 onNavigateBack = { currentSubDestination = OwnerSubDestination.TabView },
                 onNavigateToProfile = { selectedTab = OwnerTab.PROFILE; currentSubDestination = OwnerSubDestination.TabView },
-                onSuccess = { createdId ->
-                    currentSubDestination = OwnerSubDestination.PropertyDetails(createdId)
+                onSuccess = {
+                    selectedTab = OwnerTab.PROPERTIES
+                    currentSubDestination = OwnerSubDestination.TabView
                 },
                 modifier = modifier
             )
@@ -189,18 +192,18 @@ fun OwnerHomeScreen(
                 viewModel = notificationsVm,
                 onNavigateBack = { currentSubDestination = OwnerSubDestination.TabView },
                 onNavigateToProfile = { selectedTab = OwnerTab.PROFILE; currentSubDestination = OwnerSubDestination.TabView },
+                onActionClick = { item ->
+                    currentSubDestination = OwnerSubDestination.TabView
+                    selectedTab = when (item.type) {
+                        "booking" -> OwnerTab.REQUESTS
+                        "property" -> OwnerTab.PROPERTIES
+                        "message" -> OwnerTab.DASHBOARD
+                        else -> OwnerTab.DASHBOARD
+                    }
+                },
                 modifier = modifier
             )
         }
 
-        is OwnerSubDestination.ChatDetail -> {
-            val chatsVm: OwnerChatsViewModel = viewModel(factory = factory)
-            OwnerChatDetailScreen(
-                chatId = sub.chatId,
-                viewModel = chatsVm,
-                onNavigateBack = { currentSubDestination = OwnerSubDestination.TabView },
-                modifier = modifier
-            )
-        }
     }
 }

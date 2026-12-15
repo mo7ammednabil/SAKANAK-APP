@@ -5,16 +5,18 @@ import androidx.lifecycle.viewModelScope
 import com.example.sakanak.domain.model.FilterOptions
 import com.example.sakanak.domain.repository.StudentRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class ExploreViewModel(
     private val studentRepository: StudentRepository
 ) : ViewModel() {
@@ -31,6 +33,7 @@ class ExploreViewModel(
             _uiState
                 .map { Pair(it.searchQuery, it.filterOptions) }
                 .distinctUntilChanged()
+                .debounce(300)
                 .flatMapLatest { (query, filter) ->
                     studentRepository.searchAndFilterProperties(query, filter)
                 }.collect { filteredList ->
@@ -48,6 +51,57 @@ class ExploreViewModel(
         val newArea = if (currentArea == area) null else area
         val newFilter = _uiState.value.filterOptions.copy(area = newArea)
         updateFilters(newFilter, newArea = newArea)
+    }
+
+    fun setPropertyType(type: String) {
+        val roomType = type.ifBlank { null }
+        _uiState.update {
+            it.copy(
+                filterOptions = it.filterOptions.copy(roomType = roomType),
+                activeFilterCount = calculateActiveFilters(it.filterOptions.copy(roomType = roomType))
+            )
+        }
+    }
+
+    fun setUniversity(university: String) {
+        val value = university.ifBlank { null }
+        _uiState.update {
+            it.copy(
+                filterOptions = it.filterOptions.copy(university = value),
+                activeFilterCount = calculateActiveFilters(it.filterOptions.copy(university = value))
+            )
+        }
+    }
+
+    fun setMaxPrice(maxPrice: Int?) {
+        _uiState.update {
+            it.copy(
+                filterOptions = it.filterOptions.copy(maxPriceEgp = maxPrice),
+                selectedMaxPriceFilter = maxPrice,
+                activeFilterCount = calculateActiveFilters(it.filterOptions.copy(maxPriceEgp = maxPrice))
+            )
+        }
+    }
+
+    fun setSort(sort: String) {
+        _uiState.update {
+            it.copy(
+                filterOptions = it.filterOptions.copy(sort = sort),
+                activeFilterCount = calculateActiveFilters(it.filterOptions.copy(sort = sort))
+            )
+        }
+    }
+
+    fun toggleAmenity(amenity: String) {
+        _uiState.update { state ->
+            val selected = state.filterOptions.selectedAmenities.toMutableSet()
+            if (!selected.add(amenity)) selected.remove(amenity)
+            val updated = state.filterOptions.copy(selectedAmenities = selected)
+            state.copy(
+                filterOptions = updated,
+                activeFilterCount = calculateActiveFilters(updated)
+            )
+        }
     }
 
     fun toggleMaxPriceFilter(maxPrice: Int) {
@@ -107,6 +161,13 @@ class ExploreViewModel(
     }
 
     fun toggleFavorite(propertyId: String) {
+        _uiState.update { state ->
+            state.copy(
+                properties = state.properties.map {
+                    if (it.id == propertyId) it.copy(isFavorite = !it.isFavorite) else it
+                }
+            )
+        }
         viewModelScope.launch {
             studentRepository.toggleFavorite(propertyId)
         }

@@ -778,8 +778,8 @@ fun UniversityDropdown(
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
                     .fillMaxWidth(0.85f)
-                    .height(280.dp)
-                    .background(Color.White)
+                    .height(280.dp),
+                containerColor = Color.White
             ) {
                 UNIVERSITIES.forEach { uniKey ->
                     DropdownMenuItem(

@@ -38,7 +38,7 @@ class AddPropertyViewModelTest {
 
     @Test
     fun updateTitle_enforcesTitleLengthLimit() {
-        val longTitle = "A".repeat(70)
+        val longTitle = "A".repeat(101)
         viewModel.updateTitle(longTitle)
         assertEquals("", viewModel.uiState.value.formState.title)
 
@@ -67,8 +67,13 @@ class AddPropertyViewModelTest {
         viewModel.updatePrice("4800")
         viewModel.updateUniversity("Cairo University")
         viewModel.updateArea("Dokki")
+        viewModel.updateCity("Giza")
         viewModel.updateAddress("12 El-Tahrir St")
+        viewModel.updateLatitude("30.0444")
+        viewModel.updateLongitude("31.2357")
         viewModel.toggleAmenity("Kitchen")
+        viewModel.addUploadedPhotos(listOf("content://photo1", "content://photo2", "content://photo3"))
+        viewModel.addRoom("Room 1", listOf(4800))
         viewModel.submitProperty()
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -90,7 +95,7 @@ class AddPropertyViewModelTest {
     }
 
     @Test
-    fun multiStepNavigation_preservesEnteredFormDataAcrossAllSixSteps() = runTest {
+    fun multiStepNavigation_preservesEnteredFormDataAcrossAllFiveSteps() = runTest {
         viewModel.updateTitle("Maadi 3BR Student Flat")
         viewModel.updatePrice("5400")
         viewModel.nextStep()
@@ -98,35 +103,36 @@ class AddPropertyViewModelTest {
 
         viewModel.updateUniversity("Cairo University")
         viewModel.updateArea("Maadi, Cairo")
+        viewModel.updateCity("Cairo")
         viewModel.updateAddress("15 Road 9, Maadi")
+        viewModel.updateLatitude("29.9602")
+        viewModel.updateLongitude("31.2569")
         viewModel.nextStep()
         assertEquals(3, viewModel.uiState.value.formState.currentStep)
 
         viewModel.updateBedroomsCount(3)
         viewModel.updateTotalBedsCount(5)
+        viewModel.addRoom("Room 1", listOf(5400, 5400))
+        viewModel.addRoom("Room 2", listOf(5400, 5400))
+        viewModel.addRoom("Room 3", listOf(5400))
         viewModel.nextStep()
         assertEquals(4, viewModel.uiState.value.formState.currentStep)
 
-        viewModel.toggleAmenity("Kitchen")
+        viewModel.addUploadedPhotos(listOf("content://photo1", "content://photo2", "content://photo3"))
         viewModel.nextStep()
         assertEquals(5, viewModel.uiState.value.formState.currentStep)
-
-        viewModel.addCustomHouseRule("No loud music after 10 PM")
-        viewModel.nextStep()
-        assertEquals(6, viewModel.uiState.value.formState.currentStep)
 
         viewModel.previousStep()
-        assertEquals(5, viewModel.uiState.value.formState.currentStep)
+        assertEquals(4, viewModel.uiState.value.formState.currentStep)
         viewModel.nextStep()
-        assertEquals(6, viewModel.uiState.value.formState.currentStep)
+        assertEquals(5, viewModel.uiState.value.formState.currentStep)
 
         val form = viewModel.uiState.value.formState
         assertEquals("Maadi 3BR Student Flat", form.title)
         assertEquals("5400", form.monthlyPriceEgp)
         assertEquals(3, form.bedroomsCount)
         assertEquals(5, form.totalBedsCount)
-        assertTrue(form.amenities.contains("Kitchen"))
-        assertTrue(form.houseRules.contains("No loud music after 10 PM"))
+        assertTrue(form.imageUrls.size >= 3)
         assertNull(viewModel.uiState.value.errorMessage)
 
         viewModel.submitProperty()

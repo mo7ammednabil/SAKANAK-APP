@@ -6,6 +6,7 @@ object Constants {
      * Note: The SAKANAK backend has NO global prefix (/api or /v1).
      */
     const val BASE_URL = "https://sakanak-backend-production.up.railway.app/"
+    const val ASSISTANT_BASE_URL = BASE_URL
     const val PREFS_NAME = "sakanak_prefs"
     const val KEY_AUTH_TOKEN = "key_auth_token"
 

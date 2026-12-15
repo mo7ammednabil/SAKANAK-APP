@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,17 +23,21 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,12 +56,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sakanak.domain.model.FilterOptions
 import com.example.sakanak.domain.model.Property
+import com.example.sakanak.ui.components.UNIVERSITIES
+import com.example.sakanak.ui.components.formatUniversityName
 import com.example.sakanak.ui.components.PropertyCard
 import com.example.sakanak.ui.components.SakanakButton
 import com.example.sakanak.ui.components.StudentBottomNavBar
 import com.example.sakanak.ui.components.StudentTopAppBar
 import com.example.sakanak.ui.theme.SakanakColors
 import com.example.sakanak.ui.theme.SakanakDimens
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,7 +136,7 @@ fun ExploreScreen(
                         ) {
                             if (uiState.searchQuery.isEmpty()) {
                                 Text(
-                                    text = "Search Cairo, Giza, near Cairo Univ...",
+                                    text = "Search area, title...",
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         color = SakanakColors.TextMuted,
                                         fontSize = 13.sp
@@ -149,45 +157,9 @@ fun ExploreScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .background(SakanakColors.PrimaryDark, RoundedCornerShape(12.dp))
-                        .clickable { viewModel.toggleFilterSheet(true) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box {
-                        Icon(
-                            imageVector = Icons.Outlined.Tune,
-                            contentDescription = "Filter",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        if (uiState.activeFilterCount > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(16.dp)
-                                    .background(SakanakColors.Secondary, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = uiState.activeFilterCount.toString(),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        fontSize = 10.sp
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
             }
 
-            // Controls sub-bar (count text & view toggle)
+            // Results count
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -204,62 +176,12 @@ fun ExploreScreen(
                     )
                 )
 
-                Row(
-                    modifier = Modifier
-                        .background(SakanakColors.SurfaceSecondary, RoundedCornerShape(20.dp))
-                        .padding(2.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (uiState.viewMode == ExploreViewMode.LIST) SakanakColors.PrimaryDark else Color.Transparent,
-                                RoundedCornerShape(18.dp)
-                            )
-                            .clickable { viewModel.setViewMode(ExploreViewMode.LIST) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
-                            contentDescription = "List View",
-                            tint = if (uiState.viewMode == ExploreViewMode.LIST) Color.White else SakanakColors.TextSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Scrollable Active Filter Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChipPill(
-                    text = "Dokki",
-                    isSelected = uiState.selectedAreaFilter == "Dokki",
-                    onToggle = { viewModel.toggleAreaFilter("Dokki") }
-                )
-                FilterChipPill(
-                    text = "Under 4,000 EGP",
-                    isSelected = uiState.selectedMaxPriceFilter == 4000,
-                    onToggle = { viewModel.toggleMaxPriceFilter(4000) }
-                )
-                FilterChipPill(
-                    text = "AC",
-                    isSelected = uiState.requiresAcFilter,
-                    onToggle = { viewModel.toggleAcFilter() }
-                )
-                FilterChipPill(
-                    text = "Wi-Fi",
-                    isSelected = uiState.requiresWifiFilter,
-                    onToggle = { viewModel.toggleWifiFilter() }
-                )
-            }
+            ExploreFilterBar(uiState = uiState, viewModel = viewModel)
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -346,6 +268,160 @@ fun ExploreScreen(
                     viewModel.clearAllFilters()
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun ExploreFilterBar(
+    uiState: ExploreUiState,
+    viewModel: ExploreViewModel
+) {
+    val filters = uiState.filterOptions
+    val typeLabel = when (filters.roomType) {
+        "sharedRoom" -> "Shared room"
+        "apartment" -> "Apartment"
+        else -> "All types"
+    }
+    val maxPriceLabel = filters.maxPriceEgp?.let {
+        "Under ${String.format(Locale.US, "%,d", it)}"
+    } ?: "Any price"
+    val sortLabel = when (filters.sort) {
+        "priceAsc" -> "Price ↑"
+        "priceDesc" -> "Price ↓"
+        "newest" -> "Newest"
+        else -> "Recommended"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterSelect(
+                selectedLabel = typeLabel,
+                options = listOf(
+                    "" to "All types",
+                    "apartment" to "Apartment",
+                    "sharedRoom" to "Shared room"
+                ),
+                onSelect = viewModel::setPropertyType
+            )
+            FilterSelect(
+                selectedLabel = filters.university?.let(::formatUniversityName) ?: "Any university",
+                options = listOf("" to "Any university") +
+                    UNIVERSITIES.map { it to formatUniversityName(it) },
+                onSelect = viewModel::setUniversity
+            )
+            FilterSelect(
+                selectedLabel = maxPriceLabel,
+                options = listOf(
+                    "" to "Any price",
+                    "3000" to "Under 3,000",
+                    "4000" to "Under 4,000",
+                    "5000" to "Under 5,000",
+                    "7000" to "Under 7,000"
+                ),
+                onSelect = { value ->
+                    viewModel.setMaxPrice(value.toIntOrNull())
+                }
+            )
+            FilterSelect(
+                selectedLabel = sortLabel,
+                options = listOf(
+                    "recommended" to "Recommended",
+                    "priceAsc" to "Price ↑",
+                    "priceDesc" to "Price ↓",
+                    "newest" to "Newest"
+                ),
+                onSelect = viewModel::setSort
+            )
+            TextButton(onClick = viewModel::clearAllFilters) {
+                Text("Reset", color = SakanakColors.Primary)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                "Wi-Fi" to "wifi",
+                "AC" to "ac",
+                "Washing Machine" to "washingMachine",
+                "Desk" to "desk",
+                "Kitchen" to "kitchen",
+                "Heater" to "heater"
+            ).forEach { (label, wire) ->
+                FilterChipPill(
+                    text = label,
+                    isSelected = filters.selectedAmenities.contains(wire),
+                    onToggle = { viewModel.toggleAmenity(wire) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterSelect(
+    selectedLabel: String,
+    options: List<Pair<String, String>>,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(
+            onClick = { expanded = true },
+            shape = RoundedCornerShape(10.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = selectedLabel,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = SakanakColors.TextPrimary
+                )
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Filled.ArrowDropDown,
+                contentDescription = null,
+                tint = SakanakColors.TextSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = Color.White
+        ) {
+            options.forEach { (value, label) ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = SakanakColors.TextPrimary
+                            )
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(value)
+                    }
+                )
+            }
         }
     }
 }

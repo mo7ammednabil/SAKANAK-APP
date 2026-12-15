@@ -16,8 +16,7 @@ import kotlinx.coroutines.launch
 
 class SignupViewModel(
     private val userRepository: UserRepository = UserRepositoryImpl(),
-    private val userPreferencesRepository: UserPreferencesRepository? = null,
-    private val fcmTokenProvider: (suspend () -> String?)? = null
+    private val userPreferencesRepository: UserPreferencesRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SignupUiState())
@@ -117,7 +116,6 @@ class SignupViewModel(
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
         viewModelScope.launch {
-            val fcmToken = runCatching { fcmTokenProvider?.invoke() }.getOrNull()
             val result = userRepository.registerUser(
                 fullName = state.fullName.trim(),
                 email = state.email.trim(),
@@ -128,8 +126,7 @@ class SignupViewModel(
                 university = if (state.selectedRole == UserRole.STUDENT) state.university.trim() else null,
                 faculty = if (state.selectedRole == UserRole.STUDENT) state.faculty.trim() else null,
                 district = if (state.selectedRole == UserRole.PROPERTY_OWNER) state.district.trim() else null,
-                password = state.password,
-                fcmToken = fcmToken
+                password = state.password
             )
 
             when (result) {

@@ -54,8 +54,7 @@ class UserRepositoryImpl(
         university: String?,
         faculty: String?,
         district: String?,
-        password: String,
-        fcmToken: String?
+        password: String
     ): NetworkResult<AuthUserDto> {
         val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
         val parsedRole = UserRole.fromString(role)
@@ -67,8 +66,7 @@ class UserRepositoryImpl(
                 fullName = fullName.trim(),
                 email = email.trim().lowercase(),
                 phone = phone.trim(),
-                password = password,
-                fcmToken = fcmToken
+                password = password
             )
         ).toNetworkResult()
     }

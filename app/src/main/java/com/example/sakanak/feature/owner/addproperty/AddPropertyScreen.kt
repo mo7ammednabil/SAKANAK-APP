@@ -56,6 +56,8 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,6 +90,8 @@ import coil.compose.AsyncImage
 import com.example.sakanak.R
 import com.example.sakanak.core.common.Constants
 import com.example.sakanak.domain.model.AddPropertyFormState
+import com.example.sakanak.ui.components.UNIVERSITIES
+import com.example.sakanak.ui.components.formatUniversityName
 import com.example.sakanak.ui.components.OwnerTopAppBar
 import com.example.sakanak.ui.components.SakanakBadge
 import com.example.sakanak.ui.components.SakanakButton
@@ -98,11 +102,10 @@ import com.example.sakanak.ui.theme.SakanakDimens
 
 private val stepTitles = listOf(
     "Basic Info",
-    "Location",
+    "Details",
     "Rooms & Beds",
-    "Amenities",
-    "House Rules",
-    "Photos & Review"
+    "Photos",
+    "Review"
 )
 
 private val availableAmenities = listOf(
@@ -111,18 +114,25 @@ private val availableAmenities = listOf(
     "Washing Machine",
     "Desk",
     "Kitchen",
-    "Balcony",
-    "Elevator",
-    "Fridge"
+    "Heater"
 )
 
 private val commonHouseRules = listOf(
     "No smoking inside",
-    "Quiet hours after 11 PM",
-    "No pets allowed",
-    "Keep shared areas clean",
-    "No overnight guests without notice"
+    "Quiet hours",
+    "Valid university ID required",
+    "No pets allowed"
 )
+
+private fun isReadyForSubmit(formState: AddPropertyFormState): Boolean =
+    formState.universityProximity.isNotBlank() &&
+        formState.areaDistrict.isNotBlank() &&
+        formState.city.isNotBlank() &&
+        formState.address.isNotBlank() &&
+        formState.latitude != null &&
+        formState.longitude != null &&
+        formState.rooms.any { it.beds.isNotEmpty() } &&
+        formState.imageUrls.size >= 3
 
 private fun captureLastKnownLocation(
     context: Context,
@@ -193,11 +203,10 @@ fun AddPropertyScreen(
 
             when (formState.currentStep) {
                 1 -> Step1BasicInfo(formState = formState, viewModel = viewModel)
-                2 -> Step2Location(formState = formState, viewModel = viewModel)
+                2 -> Step2Details(formState = formState, viewModel = viewModel)
                 3 -> Step3RoomsAndCapacity(formState = formState, viewModel = viewModel)
-                4 -> Step4Amenities(formState = formState, viewModel = viewModel)
-                5 -> Step5HouseRules(formState = formState, viewModel = viewModel)
-                6 -> Step6PhotosAndReview(formState = formState, viewModel = viewModel)
+                4 -> Step4Photos(formState = formState, viewModel = viewModel)
+                5 -> Step5Review(formState = formState)
             }
 
             uiState.errorMessage?.let { error ->
@@ -224,7 +233,7 @@ fun AddPropertyScreen(
 
             if (formState.currentStep == 1) {
                 SakanakButton(
-                    text = "Next: Location",
+                    text = "Next: Details",
                     showArrow = true,
                     onClick = viewModel::nextStep
                 )
@@ -241,7 +250,12 @@ fun AddPropertyScreen(
                     )
                     if (formState.currentStep < AddPropertyViewModel.TOTAL_STEPS) {
                         SakanakButton(
-                            text = "Next",
+                            text = when (formState.currentStep) {
+                                2 -> "Next: Rooms"
+                                3 -> "Next: Photos"
+                                4 -> "Next: Review"
+                                else -> "Next"
+                            },
                             showArrow = true,
                             onClick = viewModel::nextStep,
                             modifier = Modifier.weight(1f)
@@ -251,7 +265,7 @@ fun AddPropertyScreen(
                         SakanakButton(
                             text = if (uiState.isSubmitting) "Publishing..." else "Publish",
                             showArrow = false,
-                            enabled = !uiState.isSubmitting,
+                            enabled = !uiState.isSubmitting && isReadyForSubmit(formState),
                             onClick = { viewModel.submitProperty(context) },
                             modifier = Modifier.weight(1f)
                         )
@@ -397,7 +411,7 @@ private fun Step1BasicInfo(
                     )
                 )
                 Text(
-                    text = "${formState.title.length} / 60",
+                    text = "${formState.title.length} / 100",
                     style = MaterialTheme.typography.bodySmall.copy(color = SakanakColors.TextMuted)
                 )
             }
@@ -421,49 +435,6 @@ private fun Step1BasicInfo(
                     )
                 },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = SakanakComponentShapes.InputField,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = SakanakColors.PrimaryLight.copy(alpha = 0.3f),
-                    unfocusedContainerColor = SakanakColors.PrimaryLight.copy(alpha = 0.3f),
-                    focusedBorderColor = SakanakColors.Primary,
-                    unfocusedBorderColor = SakanakColors.Border
-                )
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Property Description (وصف الشقة)",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = SakanakColors.TextPrimary
-                    )
-                )
-                Text(
-                    text = "${formState.description.length} / 500",
-                    style = MaterialTheme.typography.bodySmall.copy(color = SakanakColors.TextMuted)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            OutlinedTextField(
-                value = formState.description,
-                onValueChange = viewModel::updateDescription,
-                placeholder = {
-                    Text(
-                        text = "e.g., Quiet 2-bedroom student flat with balcony, high-speed Wi-Fi, and 5-min walk to Cairo University campus.",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = SakanakColors.TextMuted)
-                    )
-                },
-                minLines = 3,
-                maxLines = 5,
                 modifier = Modifier.fillMaxWidth(),
                 shape = SakanakComponentShapes.InputField,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -562,12 +533,25 @@ private fun Step1BasicInfo(
 }
 
 @Composable
+private fun Step2Details(
+    formState: AddPropertyFormState,
+    viewModel: AddPropertyViewModel
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SakanakDimens.SpaceMD)) {
+        Step2Location(formState = formState, viewModel = viewModel)
+        Step4Amenities(formState = formState, viewModel = viewModel)
+        Step5HouseRules(formState = formState, viewModel = viewModel)
+    }
+}
+
+@Composable
 private fun Step2Location(
     formState: AddPropertyFormState,
     viewModel: AddPropertyViewModel
 ) {
     val context = LocalContext.current
     var isGpsActive by remember { mutableStateOf(true) }
+    var universityMenuExpanded by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -601,9 +585,31 @@ private fun Step2Location(
     ) {
         Column(modifier = Modifier.padding(SakanakDimens.CardPadding)) {
             StepSectionHeader(
-                title = "Location & GPS",
+                title = "Location & Details",
                 stepBadge = "Step 2",
                 icon = Icons.Filled.LocationOn
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Property Description",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = formState.description,
+                onValueChange = viewModel::updateDescription,
+                placeholder = { Text("Describe the property (up to 2000 characters)") },
+                minLines = 3,
+                maxLines = 5,
+                modifier = Modifier.fillMaxWidth(),
+                shape = SakanakComponentShapes.InputField
+            )
+            Text(
+                text = "${formState.description.length} / 2000",
+                style = MaterialTheme.typography.bodySmall.copy(color = SakanakColors.TextMuted),
+                modifier = Modifier.align(Alignment.End)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -731,40 +737,56 @@ private fun Step2Location(
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
             )
             Spacer(modifier = Modifier.height(6.dp))
-            OutlinedTextField(
-                value = formState.universityProximity,
-                onValueChange = viewModel::updateUniversity,
-                leadingIcon = {
-                    Icon(imageVector = Icons.Filled.School, contentDescription = null, tint = SakanakColors.Primary)
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = SakanakComponentShapes.InputField
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf("Cairo University", "Ain Shams", "AUC", "GUC").forEach { uni ->
-                    val isSelected = formState.universityProximity.contains(uni, ignoreCase = true)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (isSelected) SakanakColors.PrimaryLight else SakanakColors.SurfaceSecondary)
-                            .clickable { viewModel.updateUniversity("$uni (5 min walk)") }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = formState.universityProximity
+                        .takeIf { it.isNotBlank() }
+                        ?.let(::formatUniversityName)
+                        ?: "",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = {
                         Text(
-                            text = uni,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) SakanakColors.Primary else SakanakColors.TextSecondary
-                            )
+                            if (formState.universityProximity.isBlank()) "Choose university"
+                            else formatUniversityName(formState.universityProximity)
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Filled.School, contentDescription = null, tint = SakanakColors.Primary)
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Apartment,
+                            contentDescription = null,
+                            tint = SakanakColors.TextMuted,
+                            modifier = Modifier.clickable { universityMenuExpanded = true }
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { universityMenuExpanded = true },
+                    shape = SakanakComponentShapes.InputField
+                )
+                DropdownMenu(
+                    expanded = universityMenuExpanded,
+                    onDismissRequest = { universityMenuExpanded = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = Color.White
+                ) {
+                    UNIVERSITIES.forEach { university ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = formatUniversityName(university),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        color = SakanakColors.TextPrimary
+                                    )
+                                )
+                            },
+                            onClick = {
+                                viewModel.updateUniversity(university)
+                                universityMenuExpanded = false
+                            }
                         )
                     }
                 }
@@ -791,6 +813,24 @@ private fun Step2Location(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
+                text = "City",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = formState.city,
+                onValueChange = viewModel::updateCity,
+                leadingIcon = {
+                    Icon(imageVector = Icons.Filled.Map, contentDescription = null, tint = SakanakColors.Primary)
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = SakanakComponentShapes.InputField
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
                 text = "Street Address",
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
             )
@@ -805,6 +845,91 @@ private fun Step2Location(
                 modifier = Modifier.fillMaxWidth(),
                 shape = SakanakComponentShapes.InputField
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = formState.latitudeText,
+                    onValueChange = viewModel::updateLatitude,
+                    label = { Text("Latitude") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    shape = SakanakComponentShapes.InputField
+                )
+                OutlinedTextField(
+                    value = formState.longitudeText,
+                    onValueChange = viewModel::updateLongitude,
+                    label = { Text("Longitude") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    shape = SakanakComponentShapes.InputField
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = formState.distanceMinutes.toString(),
+                    onValueChange = viewModel::updateDistanceMinutes,
+                    label = { Text("Minutes to campus") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    shape = SakanakComponentShapes.InputField
+                )
+                CounterRow(
+                    label = "Bathrooms",
+                    subtitle = "0–10",
+                    count = formState.bathroomsCount,
+                    icon = Icons.Filled.Bathtub,
+                    onDecrement = { viewModel.updateBathroomsCount(formState.bathroomsCount - 1) },
+                    onIncrement = { viewModel.updateBathroomsCount(formState.bathroomsCount + 1) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Who can book",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("any" to "Anyone", "male" to "Male only", "female" to "Female only").forEach { option ->
+                    val selected = formState.genderPolicy == option.first
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) SakanakColors.PrimaryDark else SakanakColors.SurfaceSecondary)
+                            .clickable { viewModel.updateGenderPolicy(option.first) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = option.second,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = if (selected) Color.White else SakanakColors.TextPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -814,6 +939,9 @@ private fun Step3RoomsAndCapacity(
     formState: AddPropertyFormState,
     viewModel: AddPropertyViewModel
 ) {
+    var roomName by remember { mutableStateOf("") }
+    var bedPrices by remember { mutableStateOf(listOf("")) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -830,60 +958,144 @@ private fun Step3RoomsAndCapacity(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            CounterRow(
-                label = "Bedrooms",
-                subtitle = "Number of sleeping rooms",
-                count = formState.bedroomsCount,
-                icon = Icons.Filled.DoorFront,
-                onDecrement = { viewModel.updateBedroomsCount(formState.bedroomsCount - 1) },
-                onIncrement = { viewModel.updateBedroomsCount(formState.bedroomsCount + 1) }
-            )
-
-            HorizontalDivider(color = SakanakColors.Divider, modifier = Modifier.padding(vertical = 12.dp))
-
-            CounterRow(
-                label = "Total Beds",
-                subtitle = "Beds available for booking",
-                count = formState.totalBedsCount,
-                icon = Icons.Filled.Bed,
-                onDecrement = { viewModel.updateTotalBedsCount(formState.totalBedsCount - 1) },
-                onIncrement = { viewModel.updateTotalBedsCount(formState.totalBedsCount + 1) }
-            )
-
-            HorizontalDivider(color = SakanakColors.Divider, modifier = Modifier.padding(vertical = 12.dp))
-
-            CounterRow(
-                label = "Bathrooms",
-                subtitle = "Shared or private bathrooms",
-                count = formState.bathroomsCount,
-                icon = Icons.Filled.Bathtub,
-                onDecrement = { viewModel.updateBathroomsCount(formState.bathroomsCount - 1) },
-                onIncrement = { viewModel.updateBathroomsCount(formState.bathroomsCount + 1) }
-            )
-
-            HorizontalDivider(color = SakanakColors.Divider, modifier = Modifier.padding(vertical = 12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Furnished Property",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                    Text(
-                        text = "Includes beds, desks, and essential furniture",
-                        style = MaterialTheme.typography.bodySmall.copy(color = SakanakColors.TextSecondary)
-                    )
+            if (formState.rooms.isEmpty()) {
+                Text(
+                    text = "Add at least one room with one bed.",
+                    style = MaterialTheme.typography.bodySmall.copy(color = SakanakColors.TextSecondary)
+                )
+            } else {
+                formState.rooms.forEachIndexed { roomIndex, room ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = SakanakColors.SurfaceSecondary)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = room.name,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                                IconButton(onClick = { viewModel.removeRoom(roomIndex) }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Remove,
+                                        contentDescription = "Remove room",
+                                        tint = SakanakColors.Error
+                                    )
+                                }
+                            }
+                            room.beds.forEachIndexed { bedIndex, bed ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${bed.label ?: "Bed ${bedIndex + 1}"} • ${bed.priceEgp} EGP",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    IconButton(onClick = { viewModel.removeBed(roomIndex, bedIndex) }) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Remove,
+                                            contentDescription = "Remove bed",
+                                            tint = SakanakColors.Error
+                                        )
+                                    }
+                                }
+                            }
+                            SakanakSecondaryButton(
+                                text = "Add bed",
+                                onClick = {
+                                    formState.monthlyPriceEgp.toIntOrNull()?.let { price ->
+                                        viewModel.addBed(roomIndex, price)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
-                Switch(
-                    checked = formState.isFurnished,
-                    onCheckedChange = { viewModel.toggleFurnished() },
-                    colors = SwitchDefaults.colors(checkedTrackColor = SakanakColors.Primary)
+            }
+
+            HorizontalDivider(color = SakanakColors.Divider, modifier = Modifier.padding(vertical = 12.dp))
+
+            Text(
+                text = "New room",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = roomName,
+                onValueChange = { roomName = it },
+                label = { Text("Room name") },
+                placeholder = { Text("e.g. Room 1") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = SakanakComponentShapes.InputField
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            bedPrices.forEachIndexed { index, value ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { updated ->
+                            bedPrices = bedPrices.mapIndexed { i, current ->
+                                if (i == index) updated.filter { it.isDigit() } else current
+                            }
+                        },
+                        label = { Text("Bed ${index + 1} price") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = SakanakComponentShapes.InputField
+                    )
+                    if (bedPrices.size > 1) {
+                        IconButton(onClick = {
+                            bedPrices = bedPrices.filterIndexed { i, _ -> i != index }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Filled.Remove,
+                                contentDescription = "Remove bed price",
+                                tint = SakanakColors.Error
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            if (bedPrices.size < 6) {
+                SakanakSecondaryButton(
+                    text = "Add another bed",
+                    onClick = { bedPrices = bedPrices + "" },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
+            Spacer(modifier = Modifier.height(10.dp))
+            SakanakButton(
+                text = "Save room",
+                showArrow = false,
+                onClick = {
+                    val prices = bedPrices.mapNotNull { it.toIntOrNull() }
+                    viewModel.addRoom(roomName, prices)
+                    if (prices.size == bedPrices.size) {
+                        roomName = ""
+                        bedPrices = listOf("")
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -892,7 +1104,8 @@ private fun Step3RoomsAndCapacity(
 @Composable
 private fun Step4Amenities(
     formState: AddPropertyFormState,
-    viewModel: AddPropertyViewModel
+    viewModel: AddPropertyViewModel,
+    stepBadge: String = "Details"
 ) {
     Card(
         modifier = Modifier
@@ -904,7 +1117,7 @@ private fun Step4Amenities(
         Column(modifier = Modifier.padding(SakanakDimens.CardPadding)) {
             StepSectionHeader(
                 title = "Amenities",
-                stepBadge = "Step 4",
+                stepBadge = stepBadge,
                 icon = Icons.Filled.CheckCircle
             )
 
@@ -955,10 +1168,9 @@ private fun Step4Amenities(
 @Composable
 private fun Step5HouseRules(
     formState: AddPropertyFormState,
-    viewModel: AddPropertyViewModel
+    viewModel: AddPropertyViewModel,
+    stepBadge: String = "Details"
 ) {
-    var customRule by remember { mutableStateOf("") }
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -969,7 +1181,7 @@ private fun Step5HouseRules(
         Column(modifier = Modifier.padding(SakanakDimens.CardPadding)) {
             StepSectionHeader(
                 title = "House Rules",
-                stepBadge = "Step 5",
+                stepBadge = stepBadge,
                 icon = Icons.AutoMirrored.Filled.Rule
             )
 
@@ -1004,39 +1216,24 @@ private fun Step5HouseRules(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            if (formState.houseRules.contains("Quiet hours")) {
+                Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
-                    value = customRule,
-                    onValueChange = { customRule = it },
-                    placeholder = { Text("Add a custom rule...") },
+                    value = formState.quietHoursFrom,
+                    onValueChange = viewModel::updateQuietHoursFrom,
+                    label = { Text("Quiet hours start") },
+                    placeholder = { Text("22:00") },
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = SakanakComponentShapes.InputField
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                IconButton(
-                    onClick = {
-                        viewModel.addCustomHouseRule(customRule)
-                        customRule = ""
-                    },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(SakanakColors.PrimaryDark, RoundedCornerShape(12.dp))
-                ) {
-                    Icon(imageVector = Icons.Filled.Add, contentDescription = "Add Rule", tint = Color.White)
-                }
             }
         }
     }
 }
 
 @Composable
-private fun Step6PhotosAndReview(
+private fun Step4Photos(
     formState: AddPropertyFormState,
     viewModel: AddPropertyViewModel
 ) {
@@ -1051,7 +1248,7 @@ private fun Step6PhotosAndReview(
             Column(modifier = Modifier.padding(SakanakDimens.CardPadding)) {
                 StepSectionHeader(
                     title = "Photos",
-                    stepBadge = "Step 6",
+                    stepBadge = "Step 4",
                     icon = Icons.Filled.PhotoLibrary
                 )
 
@@ -1163,34 +1360,73 @@ private fun Step6PhotosAndReview(
             }
         }
 
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(SakanakDimens.BorderWidth, SakanakColors.Border, SakanakComponentShapes.Card),
-            shape = SakanakComponentShapes.Card,
-            colors = CardDefaults.cardColors(containerColor = SakanakColors.Surface)
-        ) {
-            Column(modifier = Modifier.padding(SakanakDimens.CardPadding)) {
-                Text(
-                    text = "Listing Summary",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                SummaryRow("Title", formState.title)
-                if (formState.description.isNotBlank()) {
-                    SummaryRow("Description", formState.description)
+    }
+}
+
+@Composable
+private fun Step5Review(formState: AddPropertyFormState) {
+    val checklist = listOf(
+        "University" to formState.universityProximity.isNotBlank(),
+        "Area and city" to (formState.areaDistrict.isNotBlank() && formState.city.isNotBlank()),
+        "Street address" to formState.address.isNotBlank(),
+        "Map location" to (formState.latitude != null && formState.longitude != null),
+        "At least one room with one bed" to formState.rooms.any { it.beds.isNotEmpty() },
+        "At least 3 photos" to (formState.imageUrls.size >= 3)
+    )
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(SakanakDimens.BorderWidth, SakanakColors.Border, SakanakComponentShapes.Card),
+        shape = SakanakComponentShapes.Card,
+        colors = CardDefaults.cardColors(containerColor = SakanakColors.Surface)
+    ) {
+        Column(modifier = Modifier.padding(SakanakDimens.CardPadding)) {
+            StepSectionHeader(
+                title = "Review & Publish",
+                stepBadge = "Step 5",
+                icon = Icons.Filled.CheckCircle
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            checklist.forEach { item ->
+                Row(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (item.second) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (item.second) SakanakColors.Secondary else SakanakColors.TextMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = item.first,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = SakanakColors.TextPrimary,
+                            fontWeight = if (item.second) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    )
                 }
-                SummaryRow("Type", formState.propertyType)
-                SummaryRow("Price", "${formState.monthlyPriceEgp} EGP / month")
-                SummaryRow("Location", "${formState.areaDistrict} • ${formState.address}")
-                SummaryRow("Near", formState.universityProximity)
-                SummaryRow(
-                    "Layout",
-                    "${formState.bedroomsCount} Bedrooms • ${formState.totalBedsCount} Beds • ${formState.bathroomsCount} Bath"
-                )
-                SummaryRow("Amenities", formState.amenities.joinToString(", "))
-                SummaryRow("Rules", "${formState.houseRules.size} rules configured")
             }
+            Spacer(modifier = Modifier.height(12.dp))
+            SummaryRow("Title", formState.title)
+            if (formState.description.isNotBlank()) {
+                SummaryRow("Description", formState.description)
+            }
+            SummaryRow("Type", formState.propertyType)
+            SummaryRow("Price", "${formState.monthlyPriceEgp} EGP / month")
+            SummaryRow("University", formatUniversityName(formState.universityProximity))
+            SummaryRow("Location", "${formState.areaDistrict}, ${formState.city} • ${formState.address}")
+            SummaryRow("Map", "${formState.latitudeText}, ${formState.longitudeText}")
+            SummaryRow("Distance", "${formState.distanceMinutes} min to campus")
+            SummaryRow("Gender policy", formState.genderPolicy)
+            SummaryRow(
+                "Layout",
+                "${formState.bedroomsCount} Bedrooms • ${formState.totalBedsCount} Beds • ${formState.bathroomsCount} Baths"
+            )
+            SummaryRow("Amenities", formState.amenities.joinToString(", "))
+            SummaryRow("Rules", formState.houseRules.joinToString(", "))
+            SummaryRow("Photos", "${formState.imageUrls.size} selected")
         }
     }
 }
@@ -1297,10 +1533,11 @@ private fun CounterRow(
     count: Int,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onDecrement: () -> Unit,
-    onIncrement: () -> Unit
+    onIncrement: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

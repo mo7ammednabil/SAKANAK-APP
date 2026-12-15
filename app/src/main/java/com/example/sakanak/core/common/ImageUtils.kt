@@ -9,6 +9,7 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 object ImageUtils {
+    private const val MAX_IMAGE_BYTES = 5 * 1024 * 1024
     /**
      * Converts a image [Uri] to a [MultipartBody.Part] suitable for Retrofit multipart endpoints.
      * Backend expects part name "attachment".
@@ -23,6 +24,7 @@ object ImageUtils {
             val inputStream = contentResolver.openInputStream(uri) ?: return null
             val bytes = inputStream.use { it.readBytes() }
             if (bytes.isEmpty()) return null
+            if (bytes.size > MAX_IMAGE_BYTES) return null
 
             val mimeType = contentResolver.getType(uri) ?: "image/jpeg"
             val mediaType = mimeType.toMediaTypeOrNull()

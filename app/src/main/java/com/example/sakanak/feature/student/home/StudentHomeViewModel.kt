@@ -47,6 +47,16 @@ class StudentHomeViewModel(
     }
 
     fun toggleFavorite(propertyId: String) {
+        _uiState.update { state ->
+            state.copy(
+                recommendedProperties = state.recommendedProperties.map {
+                    if (it.id == propertyId) it.copy(isFavorite = !it.isFavorite) else it
+                },
+                recentlyAddedProperties = state.recentlyAddedProperties.map {
+                    if (it.id == propertyId) it.copy(isFavorite = !it.isFavorite) else it
+                }
+            )
+        }
         viewModelScope.launch {
             studentRepository.toggleFavorite(propertyId)
         }

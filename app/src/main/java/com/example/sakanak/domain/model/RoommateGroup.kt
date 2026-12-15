@@ -1,5 +1,11 @@
 package com.example.sakanak.domain.model
 
+data class RoommateRequest(
+    val id: String,
+    val fullName: String,
+    val imageUrl: String? = null
+)
+
 data class RoommateGroup(
     val id: String,
     val title: String,               // e.g. "Dokki Engineering Students"
@@ -12,5 +18,9 @@ data class RoommateGroup(
     val badgeText: String? = null,    // e.g. "Quiet Study", "1 Spot Left"
     val imageUrl: String? = null,
     val memberInitials: List<String> = emptyList(),
-    val extraMembersCount: Int = 0
+    val extraMembersCount: Int = 0,
+    val creatorId: String = "",
+    val membership: String = "none",
+    val pendingRequests: List<RoommateRequest> = emptyList(),
+    val isFull: Boolean = false
 )

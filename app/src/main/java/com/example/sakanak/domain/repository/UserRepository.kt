@@ -22,8 +22,7 @@ interface UserRepository {
         university: String? = null,
         faculty: String? = null,
         district: String? = null,
-        password: String,
-        fcmToken: String? = null,
+        password: String
     ): NetworkResult<AuthUserDto>
 
     suspend fun confirmOtp(email: String, otp: String): NetworkResult<Unit>

@@ -134,16 +134,12 @@ class OwnerRepositoryTest {
     }
 
     @Test
-    fun deleteAndRestoreOwnerNotification_removesAndRestoresNotification() = runTest {
+    fun markOwnerNotificationAsRead_updatesState() = runTest {
         val notification = NotificationItem("n1", "Title", "Body", "now", false)
         repository.restoreNotification(notification, 0)
 
-        repository.deleteNotification(notification.id)
-        val afterDelete = repository.getOwnerNotifications().first()
-        assertTrue(afterDelete.none { it.id == notification.id })
-
-        repository.restoreNotification(notification, 0)
-        val afterRestore = repository.getOwnerNotifications().first()
-        assertTrue(afterRestore.any { it.id == notification.id })
+        val result = repository.markNotificationAsRead(notification.id)
+        assertTrue(result.isSuccess)
+        assertTrue(repository.getOwnerNotifications().first().single { it.id == notification.id }.isRead)
     }
 }

@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import com.example.sakanak.domain.repository.OwnerRepository
 import com.example.sakanak.feature.owner.addproperty.AddPropertyViewModel
 import com.example.sakanak.feature.owner.bookingrequests.OwnerRequestsViewModel
-import com.example.sakanak.feature.owner.chats.OwnerChatsViewModel
 import com.example.sakanak.feature.owner.dashboard.OwnerDashboardViewModel
 import com.example.sakanak.feature.owner.editproperty.EditPropertyViewModel
 import com.example.sakanak.feature.owner.notifications.OwnerNotificationsViewModel
@@ -44,9 +43,6 @@ class OwnerViewModelFactory(
             }
             modelClass.isAssignableFrom(OwnerTenantsViewModel::class.java) -> {
                 OwnerTenantsViewModel(repository) as T
-            }
-            modelClass.isAssignableFrom(OwnerChatsViewModel::class.java) -> {
-                OwnerChatsViewModel(repository) as T
             }
             modelClass.isAssignableFrom(OwnerNotificationsViewModel::class.java) -> {
                 OwnerNotificationsViewModel(repository) as T

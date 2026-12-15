@@ -1,6 +1,8 @@
 package com.example.sakanak.domain.repository
 
 import com.example.sakanak.domain.model.Booking
+import com.example.sakanak.domain.model.AssistantSearchInput
+import com.example.sakanak.domain.model.AssistantSearchResponse
 import com.example.sakanak.domain.model.ChatItem
 import com.example.sakanak.domain.model.ChatMessage
 import com.example.sakanak.domain.model.FilterOptions
@@ -29,6 +31,7 @@ interface StudentRepository {
         durationMonths: Int
     ): Result<String>
     fun getRoommateGroups(): Flow<List<RoommateGroup>>
+    fun getCommunityError(): Flow<String?>
     suspend fun createRoommateGroup(
         title: String,
         area: String,
@@ -38,14 +41,18 @@ interface StudentRepository {
         maxMembers: Int
     ): Result<Unit>
     suspend fun joinRoommateGroup(groupId: String): Result<Unit>
+    suspend fun searchWithAssistant(input: AssistantSearchInput): Result<AssistantSearchResponse>
+    suspend fun acceptRoommateRequest(groupId: String, userId: String): Result<Unit>
+    suspend fun declineRoommateRequest(groupId: String, userId: String): Result<Unit>
+    suspend fun leaveRoommateGroup(groupId: String): Result<Unit>
+    suspend fun deleteRoommateGroup(groupId: String): Result<Unit>
     fun getChats(): Flow<List<ChatItem>>
     fun getChatMessages(chatId: String): Flow<List<ChatMessage>>
     suspend fun sendMessage(chatId: String, text: String): Result<Unit>
     fun getNotifications(): Flow<List<NotificationItem>>
-    suspend fun markAllNotificationsAsRead()
-    suspend fun markNotificationAsRead(id: String)
-    suspend fun deleteNotification(id: String)
-    suspend fun restoreNotification(notification: NotificationItem, index: Int)
+    fun getNotificationError(): Flow<String?>
+    suspend fun markAllNotificationsAsRead(): Result<Unit>
+    suspend fun markNotificationAsRead(id: String): Result<Unit>
     fun getStudentProfile(): Flow<StudentProfile>
     suspend fun updateStudentProfile(profile: StudentProfile)
     suspend fun uploadProfileImage(attachment: MultipartBody.Part): Result<String>

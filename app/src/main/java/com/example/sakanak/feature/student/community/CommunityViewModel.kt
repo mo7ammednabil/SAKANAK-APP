@@ -28,9 +28,10 @@ class CommunityViewModel(
             combine(
                 studentRepository.getRoommateGroups(),
                 _searchQuery,
-                _selectedFilter
-            ) { list, query, filter ->
-                list.filter { group ->
+                _selectedFilter,
+                studentRepository.getCommunityError()
+            ) { list, query, filter, error ->
+                val filtered = list.filter { group ->
                     val matchesFilter = filter == "All Groups" ||
                         group.university.contains(filter, ignoreCase = true)
                     val matchesQuery = query.isBlank() ||
@@ -40,12 +41,14 @@ class CommunityViewModel(
                         group.description.contains(query, ignoreCase = true)
                     matchesFilter && matchesQuery
                 }
-            }.collect { filtered ->
+                filtered to error
+            }.collect { (filtered, error) ->
                 _uiState.update {
                     it.copy(
                         groups = filtered,
                         searchQuery = _searchQuery.value,
-                        selectedFilter = _selectedFilter.value
+                        selectedFilter = _selectedFilter.value,
+                        errorMessage = error
                     )
                 }
             }
@@ -64,16 +67,39 @@ class CommunityViewModel(
         _uiState.update { it.copy(isCreateDialogVisible = visible, errorMessage = null) }
     }
 
-    fun createGroup(title: String, area: String, university: String, priceText: String, description: String) {
+    fun createGroup(
+        title: String,
+        university: String,
+        area: String,
+        description: String,
+        priceText: String,
+        maxMembersText: String
+    ) {
+        val trimmedTitle = title.trim()
+        val trimmedArea = area.trim()
         val price = priceText.toIntOrNull() ?: 0
+        val maxMembers = maxMembersText.toIntOrNull() ?: 0
+        val error = when {
+            trimmedTitle.length < 4 -> "Group name is too short"
+            university.isBlank() -> "Choose a university"
+            trimmedArea.length < 2 -> "Area is required"
+            price < 300 -> "Enter a valid rent"
+            maxMembers !in 2..8 -> "Members: 2–8"
+            else -> null
+        }
+        if (error != null) {
+            _uiState.update { it.copy(errorMessage = error) }
+            return
+        }
+
         viewModelScope.launch {
             val result = studentRepository.createRoommateGroup(
-                title = title,
-                area = area,
+                title = trimmedTitle,
+                area = trimmedArea,
                 university = university,
                 priceEgp = price,
-                description = description,
-                maxMembers = 4
+                description = description.trim(),
+                maxMembers = maxMembers
             )
             result.onSuccess {
                 _uiState.update {
@@ -98,6 +124,50 @@ class CommunityViewModel(
             }
         }
     }
+
+        fun leaveGroup(groupId: String, groupTitle: String) {
+            viewModelScope.launch {
+                val result = studentRepository.leaveRoommateGroup(groupId)
+                result.onSuccess {
+                    _uiState.update { it.copy(actionMessage = "Left \"$groupTitle\".") }
+                }.onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Unable to leave group") }
+                }
+            }
+        }
+
+        fun acceptRequest(groupId: String, userId: String, userName: String) {
+            viewModelScope.launch {
+                val result = studentRepository.acceptRoommateRequest(groupId, userId)
+                result.onSuccess {
+                    _uiState.update { it.copy(actionMessage = "$userName accepted.") }
+                }.onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Unable to accept request") }
+                }
+            }
+        }
+
+        fun declineRequest(groupId: String, userId: String, userName: String) {
+            viewModelScope.launch {
+                val result = studentRepository.declineRoommateRequest(groupId, userId)
+                result.onSuccess {
+                    _uiState.update { it.copy(actionMessage = "$userName declined.") }
+                }.onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Unable to decline request") }
+                }
+            }
+        }
+
+        fun deleteGroup(groupId: String, groupTitle: String) {
+            viewModelScope.launch {
+                val result = studentRepository.deleteRoommateGroup(groupId)
+                result.onSuccess {
+                    _uiState.update { it.copy(actionMessage = "Group \"$groupTitle\" deleted.") }
+                }.onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Unable to delete group") }
+                }
+            }
+        }
 
     fun clearMessages() {
         _uiState.update { it.copy(actionMessage = null, errorMessage = null) }

@@ -8,8 +8,12 @@ import androidx.lifecycle.viewModelScope
 import com.example.sakanak.core.common.Constants
 import com.example.sakanak.core.common.ImageUtils
 import com.example.sakanak.core.datastore.UserPreferencesRepository
+import com.example.sakanak.core.network.NetworkResult
+import com.example.sakanak.data.repository.UserRepositoryImpl
 import com.example.sakanak.domain.model.BookingStatus
+import com.example.sakanak.domain.model.UserRole
 import com.example.sakanak.domain.repository.StudentRepository
+import com.example.sakanak.domain.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +23,8 @@ import kotlinx.coroutines.launch
 
 class ProfileViewModel(
     private val studentRepository: StudentRepository,
-    private val userPreferencesRepository: UserPreferencesRepository? = null
+    private val userPreferencesRepository: UserPreferencesRepository? = null,
+    private val userRepository: UserRepository = UserRepositoryImpl()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
@@ -105,9 +110,27 @@ class ProfileViewModel(
         }
     }
 
-    fun switchRole() {
+    fun switchRole(onSuccess: (UserRole) -> Unit) {
         _uiState.update {
             it.copy(noticeMessage = "Switching to Property Owner mode...")
+        }
+        viewModelScope.launch {
+            when (val result = userRepository.switchRole(UserRole.PROPERTY_OWNER)) {
+                is NetworkResult.Success -> {
+                    userPreferencesRepository?.saveRole(result.data.name)
+                    _uiState.update { it.copy(noticeMessage = null) }
+                    onSuccess(result.data)
+                }
+                is NetworkResult.Error ->
+                    _uiState.update {
+                        it.copy(noticeMessage = result.message ?: "Unable to switch role")
+                    }
+                is NetworkResult.Exception ->
+                    _uiState.update {
+                        it.copy(noticeMessage = result.throwable.message ?: "Unable to switch role")
+                    }
+                NetworkResult.Loading -> Unit
+            }
         }
     }
 

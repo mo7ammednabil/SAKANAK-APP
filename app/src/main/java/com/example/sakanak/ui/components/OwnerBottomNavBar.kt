@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Apartment
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material3.HorizontalDivider
@@ -35,7 +34,6 @@ enum class OwnerTab(val route: String, val title: String, val icon: ImageVector)
     DASHBOARD(Screen.OwnerDashboard.route, "Dashboard", Icons.Outlined.GridView),
     PROPERTIES(Screen.OwnerProperties.route, "Properties", Icons.Outlined.Apartment),
     REQUESTS(Screen.OwnerRequests.route, "Requests", Icons.AutoMirrored.Outlined.Assignment),
-    CHATS(Screen.OwnerChats.route, "Chats", Icons.Outlined.ChatBubbleOutline),
     PROFILE(Screen.OwnerProfile.route, "Profile", Icons.Outlined.PersonOutline)
 }
 

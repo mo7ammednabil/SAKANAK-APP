@@ -27,7 +27,7 @@ class AddPropertyViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        repository = OwnerRepositoryImpl()
+        repository = OwnerRepositoryImpl(remoteDataSource = null)
         viewModel = AddPropertyViewModel(repository)
     }
 
@@ -65,6 +65,10 @@ class AddPropertyViewModelTest {
     fun submitProperty_submitsSuccessfullyWithValidData() = runTest {
         viewModel.updateTitle("New Dokki Flat")
         viewModel.updatePrice("4800")
+        viewModel.updateUniversity("Cairo University")
+        viewModel.updateArea("Dokki")
+        viewModel.updateAddress("12 El-Tahrir St")
+        viewModel.toggleAmenity("Kitchen")
         viewModel.submitProperty()
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -92,6 +96,7 @@ class AddPropertyViewModelTest {
         viewModel.nextStep()
         assertEquals(2, viewModel.uiState.value.formState.currentStep)
 
+        viewModel.updateUniversity("Cairo University")
         viewModel.updateArea("Maadi, Cairo")
         viewModel.updateAddress("15 Road 9, Maadi")
         viewModel.nextStep()

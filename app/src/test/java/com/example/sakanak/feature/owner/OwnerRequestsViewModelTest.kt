@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -25,7 +26,7 @@ class OwnerRequestsViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        repository = OwnerRepositoryImpl()
+        repository = OwnerRepositoryImpl(remoteDataSource = null)
         viewModel = OwnerRequestsViewModel(repository)
     }
 
@@ -35,24 +36,24 @@ class OwnerRequestsViewModelTest {
     }
 
     @Test
-    fun setFilter_updatesFilteredRequests() = runTest {
+    fun setFilter_updatesSelectedFilterAndKeepsEmptyList() = runTest {
         testDispatcher.scheduler.advanceUntilIdle()
-        assertEquals(3, viewModel.uiState.value.filteredRequests.size)
+        assertTrue(viewModel.uiState.value.filteredRequests.isEmpty())
 
         viewModel.setFilter(RequestFilterTab.APPROVED)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(1, viewModel.uiState.value.filteredRequests.size)
+        assertEquals(RequestFilterTab.APPROVED, viewModel.uiState.value.selectedFilter)
+        assertTrue(viewModel.uiState.value.filteredRequests.isEmpty())
     }
 
     @Test
-    fun approveRequest_callsRepositoryAndUpdatesMessage() = runTest {
-        testDispatcher.scheduler.advanceUntilIdle()
-        val firstReq = viewModel.uiState.value.filteredRequests.first()
-
-        viewModel.approveRequest(firstReq.id)
+    fun approveRequest_setsErrorForUnknownRequest() = runTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
-        assertNotNull(viewModel.uiState.value.actionMessage)
+        viewModel.approveRequest("missing")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.errorMessage)
     }
 }

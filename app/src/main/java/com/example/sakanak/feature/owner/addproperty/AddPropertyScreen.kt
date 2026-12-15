@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import android.content.Context
 import android.location.LocationManager
 import android.net.Uri
+import java.util.Locale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.AddAPhoto
@@ -81,9 +82,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.sakanak.R
+import com.example.sakanak.core.common.Constants
 import com.example.sakanak.domain.model.AddPropertyFormState
 import com.example.sakanak.ui.components.OwnerTopAppBar
 import com.example.sakanak.ui.components.SakanakBadge
@@ -121,6 +124,23 @@ private val commonHouseRules = listOf(
     "No overnight guests without notice"
 )
 
+private fun captureLastKnownLocation(
+    context: Context,
+    area: String
+): Triple<Double, Double, String>? {
+    val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+    val location = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        .mapNotNull { provider ->
+            runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
+        }
+        .maxByOrNull { it.time }
+        ?: return null
+    val coordinates = String.format(Locale.US, "%.5f, %.5f", location.latitude, location.longitude)
+    val label = listOfNotNull(coordinates, area.takeIf { it.isNotBlank() })
+        .joinToString(" • ")
+    return Triple(location.latitude, location.longitude, label)
+}
+
 @Composable
 fun AddPropertyScreen(
     viewModel: AddPropertyViewModel,
@@ -134,7 +154,7 @@ fun AddPropertyScreen(
 
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
-            onSuccess(uiState.createdPropertyId ?: "p1")
+            uiState.createdPropertyId?.let(onSuccess)
         }
     }
 
@@ -227,11 +247,12 @@ fun AddPropertyScreen(
                             modifier = Modifier.weight(1f)
                         )
                     } else {
+                        val context = LocalContext.current
                         SakanakButton(
                             text = if (uiState.isSubmitting) "Publishing..." else "Publish",
                             showArrow = false,
                             enabled = !uiState.isSubmitting,
-                            onClick = viewModel::submitProperty,
+                            onClick = { viewModel.submitProperty(context) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -556,13 +577,10 @@ private fun Step2Location(
                 locationManager?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true
         isGpsActive = gpsEnabled
         viewModel.setLocationServicesEnabled(gpsEnabled)
-
-        if (gpsEnabled) {
-            viewModel.updateLiveLocation(
-                latitude = 30.0444,
-                longitude = 31.2357,
-                address = "30.0444° N, 31.2357° E • ${formState.areaDistrict.ifBlank { "Dokki, Giza" }}"
-            )
+        if (isGranted) {
+            captureLastKnownLocation(context, formState.areaDistrict)?.let { captured ->
+                viewModel.updateLiveLocation(captured.first, captured.second, captured.third)
+            }
         }
     }
 
@@ -679,12 +697,11 @@ private fun Step2Location(
                                         locationManager?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true
                                 isGpsActive = gpsEnabled
                                 viewModel.setLocationServicesEnabled(gpsEnabled)
-
-                                viewModel.updateLiveLocation(
-                                    latitude = 30.0444,
-                                    longitude = 31.2357,
-                                    address = "30.0444° N, 31.2357° E • ${formState.areaDistrict.ifBlank { "Dokki, Giza" }}"
-                                )
+                                if (gpsEnabled) {
+                                    captureLastKnownLocation(context, formState.areaDistrict)?.let { captured ->
+                                        viewModel.updateLiveLocation(captured.first, captured.second, captured.third)
+                                    }
+                                }
                             } else {
                                 permissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
                             }
@@ -1117,7 +1134,7 @@ private fun Step6PhotosAndReview(
                                     .clickable { viewModel.toggleImageUrl(url) }
                             ) {
                                 AsyncImage(
-                                    model = url,
+                                    model = Constants.buildImageUrl(url),
                                     contentDescription = "Property Photo ${index + 1}",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()

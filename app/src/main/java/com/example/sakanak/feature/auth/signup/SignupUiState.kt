@@ -9,6 +9,7 @@ enum class Gender {
 }
 
 data class SignupUiState(
+    val currentStep: Int = 1,
     val selectedRole: UserRole = UserRole.STUDENT,
     val fullName: String = "",
     val email: String = "",
@@ -18,7 +19,7 @@ data class SignupUiState(
     val faculty: String = "",
     val district: String = "",
     val profileImageUri: Uri? = null,
-    val gender: Gender = Gender.MALE,
+    val gender: Gender? = null,
     val password: String = "",
     val confirmPassword: String = "",
     val isPasswordVisible: Boolean = false,

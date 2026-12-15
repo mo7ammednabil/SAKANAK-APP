@@ -217,7 +217,7 @@ fun BookingsScreen(
                 uiState.bookings.forEach { booking ->
                     BookingCardItem(
                         booking = booking,
-                        onChatClick = { onNavigateToChat("c1") }
+                        onChatClick = booking.chatId?.let { chatId -> { onNavigateToChat(chatId) } }
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -229,7 +229,7 @@ fun BookingsScreen(
 @Composable
 fun BookingCardItem(
     booking: Booking,
-    onChatClick: () -> Unit
+    onChatClick: (() -> Unit)?
 ) {
     Card(
         modifier = Modifier
@@ -417,7 +417,8 @@ fun BookingCardItem(
                     }
 
                     Button(
-                        onClick = onChatClick,
+                        onClick = { onChatClick?.invoke() },
+                        enabled = onChatClick != null,
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp),

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.sakanak.domain.model.UserRole
 import com.example.sakanak.ui.components.SakanakLogoHeader
 import com.example.sakanak.ui.theme.SakanakColors
 
@@ -27,14 +28,16 @@ fun SplashScreen(
     viewModel: SplashViewModel,
     onNavigateToOnboarding: () -> Unit,
     onNavigateToLogin: () -> Unit,
+    onNavigateToHome: (UserRole) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState) {
-        when (uiState) {
+        when (val state = uiState) {
             SplashUiState.NavigateToOnboarding -> onNavigateToOnboarding()
             SplashUiState.NavigateToLogin -> onNavigateToLogin()
+            is SplashUiState.NavigateToHome -> onNavigateToHome(state.role)
             SplashUiState.Loading -> {}
         }
     }

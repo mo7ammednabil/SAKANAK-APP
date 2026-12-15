@@ -10,8 +10,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,7 +26,7 @@ class OwnerChatsViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        repository = OwnerRepositoryImpl()
+        repository = OwnerRepositoryImpl(remoteDataSource = null)
         viewModel = OwnerChatsViewModel(repository)
     }
 
@@ -36,13 +36,12 @@ class OwnerChatsViewModelTest {
     }
 
     @Test
-    fun loadChatDetail_loadsActiveChatAndMessages() = runTest {
+    fun loadChatDetail_withUnknownChat_leavesNoActiveChat() = runTest {
         viewModel.loadChatDetail("c_own_1")
         advanceUntilIdle()
 
-        assertNotNull(viewModel.uiState.value.activeChat)
-        assertEquals("c_own_1", viewModel.uiState.value.activeChat?.id)
-        assertTrue(viewModel.uiState.value.activeChatMessages.isNotEmpty())
+        assertNull(viewModel.uiState.value.activeChat)
+        assertTrue(viewModel.uiState.value.chats.isEmpty())
     }
 
     @Test

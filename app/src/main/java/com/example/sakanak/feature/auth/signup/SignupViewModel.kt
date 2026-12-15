@@ -4,9 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sakanak.core.datastore.UserPreferencesRepository
-import com.example.sakanak.core.di.NetworkModule
 import com.example.sakanak.core.network.NetworkResult
-import com.example.sakanak.data.remote.datasource.RemoteDataSource
 import com.example.sakanak.data.repository.UserRepositoryImpl
 import com.example.sakanak.domain.model.UserRole
 import com.example.sakanak.domain.repository.UserRepository
@@ -17,12 +15,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SignupViewModel(
-    private val userRepository: UserRepository = UserRepositoryImpl(RemoteDataSource(NetworkModule.apiService)),
-    private val userPreferencesRepository: UserPreferencesRepository? = null
+    private val userRepository: UserRepository = UserRepositoryImpl(),
+    private val userPreferencesRepository: UserPreferencesRepository? = null,
+    private val fcmTokenProvider: (suspend () -> String?)? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SignupUiState())
     val uiState: StateFlow<SignupUiState> = _uiState.asStateFlow()
+
+    fun nextStep() {
+        _uiState.update { it.copy(currentStep = 2, errorMessage = null) }
+    }
+
+    fun previousStep() {
+        _uiState.update { it.copy(currentStep = 1, errorMessage = null) }
+    }
 
     fun onRoleSelect(role: UserRole) {
         _uiState.update { it.copy(selectedRole = role, errorMessage = null) }
@@ -62,7 +69,10 @@ class SignupViewModel(
     }
 
     fun onGenderChange(gender: Gender) {
-        _uiState.update { it.copy(gender = gender, errorMessage = null) }
+        _uiState.update {
+            val nextGender = if (it.gender == gender) null else gender
+            it.copy(gender = nextGender, errorMessage = null)
+        }
     }
 
     fun onPasswordChange(value: String) {
@@ -83,8 +93,8 @@ class SignupViewModel(
 
     fun signup(onSuccess: (email: String) -> Unit) {
         val state = _uiState.value
-        if (state.fullName.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Please enter your full name") }
+        if (state.fullName.trim().length < 3) {
+            _uiState.update { it.copy(errorMessage = "Full name must be at least 3 characters") }
             return
         }
         if (!EMAIL_REGEX.matches(state.email.trim())) {
@@ -95,30 +105,11 @@ class SignupViewModel(
             _uiState.update { it.copy(errorMessage = "Phone must be 11 digits starting with 010, 011, 012, or 015") }
             return
         }
-        if (state.city.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Please enter your city") }
-            return
-        }
-        if (state.selectedRole == UserRole.STUDENT) {
-            if (state.university.isBlank()) {
-                _uiState.update { it.copy(errorMessage = "Please enter your university") }
-                return
-            }
-            if (state.faculty.isBlank()) {
-                _uiState.update { it.copy(errorMessage = "Please enter your faculty or college") }
-                return
-            }
-        } else if (state.selectedRole == UserRole.PROPERTY_OWNER) {
-            if (state.district.isBlank()) {
-                _uiState.update { it.copy(errorMessage = "Please enter your district or area") }
-                return
-            }
-        }
         if (state.password.length < 8) {
             _uiState.update { it.copy(errorMessage = "Password must be at least 8 characters") }
             return
         }
-        if (state.confirmPassword != state.password) {
+        if (state.confirmPassword.isNotEmpty() && state.confirmPassword != state.password) {
             _uiState.update { it.copy(errorMessage = "Passwords do not match") }
             return
         }
@@ -126,17 +117,19 @@ class SignupViewModel(
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
         viewModelScope.launch {
+            val fcmToken = runCatching { fcmTokenProvider?.invoke() }.getOrNull()
             val result = userRepository.registerUser(
                 fullName = state.fullName.trim(),
                 email = state.email.trim(),
                 phone = state.phone.trim(),
                 city = state.city.trim(),
                 role = state.selectedRole.name,
-                gender = state.gender.name,
+                gender = state.gender?.name,
                 university = if (state.selectedRole == UserRole.STUDENT) state.university.trim() else null,
                 faculty = if (state.selectedRole == UserRole.STUDENT) state.faculty.trim() else null,
                 district = if (state.selectedRole == UserRole.PROPERTY_OWNER) state.district.trim() else null,
-                password = state.password
+                password = state.password,
+                fcmToken = fcmToken
             )
 
             when (result) {
@@ -170,6 +163,6 @@ class SignupViewModel(
 
     companion object {
         private val EMAIL_REGEX = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
-        private val EGYPT_PHONE_REGEX = Regex("^01[0125]\\d{8}$")
+        private val EGYPT_PHONE_REGEX = Regex("^(?:\\+?20|0)?(1[0125]\\d{8})$")
     }
 }

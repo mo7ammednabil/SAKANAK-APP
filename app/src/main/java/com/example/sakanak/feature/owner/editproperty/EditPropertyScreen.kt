@@ -51,8 +51,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.sakanak.core.common.Constants
 import com.example.sakanak.ui.components.OwnerTopAppBar
 import com.example.sakanak.ui.components.SakanakButton
 import com.example.sakanak.ui.components.SakanakTextField
@@ -234,7 +236,7 @@ fun EditPropertyScreen(
                                 .border(1.dp, SakanakColors.Border, RoundedCornerShape(12.dp))
                         ) {
                             AsyncImage(
-                                model = url,
+                                model = Constants.buildImageUrl(url),
                                 contentDescription = "Property Photo ${index + 1}",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -268,10 +270,11 @@ fun EditPropertyScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                val context = LocalContext.current
                 SakanakButton(
                     text = "Save Changes",
                     isLoading = uiState.isSaving,
-                    onClick = viewModel::saveChanges
+                    onClick = { viewModel.saveChanges(context) }
                 )
             }
         }

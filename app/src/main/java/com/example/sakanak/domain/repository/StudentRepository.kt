@@ -8,6 +8,7 @@ import com.example.sakanak.domain.model.NotificationItem
 import com.example.sakanak.domain.model.Property
 import com.example.sakanak.domain.model.RoommateGroup
 import com.example.sakanak.domain.model.StudentProfile
+import okhttp3.MultipartBody
 import kotlinx.coroutines.flow.Flow
 
 interface StudentRepository {
@@ -24,8 +25,8 @@ interface StudentRepository {
     suspend fun submitBookingRequest(
         propertyId: String,
         bedId: String,
-        moveInDate: String = "Sep 1, 2025",
-        durationMonths: Int = 9
+        moveInDate: String,
+        durationMonths: Int
     ): Result<String>
     fun getRoommateGroups(): Flow<List<RoommateGroup>>
     suspend fun createRoommateGroup(
@@ -47,4 +48,5 @@ interface StudentRepository {
     suspend fun restoreNotification(notification: NotificationItem, index: Int)
     fun getStudentProfile(): Flow<StudentProfile>
     suspend fun updateStudentProfile(profile: StudentProfile)
+    suspend fun uploadProfileImage(attachment: MultipartBody.Part): Result<String>
 }

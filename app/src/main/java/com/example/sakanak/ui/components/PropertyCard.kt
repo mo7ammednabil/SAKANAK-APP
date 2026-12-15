@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.sakanak.R
+import com.example.sakanak.core.common.Constants
 import com.example.sakanak.core.common.formatPrice
 import com.example.sakanak.domain.model.Property
 import com.example.sakanak.ui.theme.SakanakColors
@@ -74,9 +75,11 @@ fun PropertyCard(
             ) {
                 if (property.images.isNotEmpty()) {
                     AsyncImage(
-                        model = property.images.first(),
+                        model = Constants.buildImageUrl(property.images.first()),
                         contentDescription = property.title,
                         contentScale = ContentScale.Crop,
+                        error = painterResource(id = R.drawable.onboarding1),
+                        placeholder = painterResource(id = R.drawable.onboarding1),
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {

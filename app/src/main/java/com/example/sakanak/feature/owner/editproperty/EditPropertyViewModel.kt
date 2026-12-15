@@ -1,7 +1,10 @@
 package com.example.sakanak.feature.owner.editproperty
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.sakanak.core.common.ImageUtils
 import com.example.sakanak.domain.model.OwnerProperty
 import com.example.sakanak.domain.repository.OwnerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,7 +114,7 @@ class EditPropertyViewModel(
         }
     }
 
-    fun saveChanges() {
+    fun saveChanges(context: Context? = null) {
         val state = _uiState.value
         val original = state.originalProperty ?: return
         val price = state.monthlyPriceEgp.toIntOrNull()
@@ -132,6 +135,30 @@ class EditPropertyViewModel(
 
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
+            // 1. Delete removed photos from backend
+            val deletedImageUrls = original.images.filter { !state.images.contains(it) }
+            val deletedKeys = deletedImageUrls.mapNotNull { extractImageKey(it) }.filter { it.isNotBlank() }
+            if (deletedKeys.isNotEmpty()) {
+                repository.deletePropertyPhotos(propertyId, deletedKeys)
+            }
+
+            // 2. Upload newly added local photos to backend
+            val newLocalUris = state.images.filter { it.startsWith("content://") || it.startsWith("file://") }
+            if (context != null && newLocalUris.isNotEmpty()) {
+                val photoParts = newLocalUris.mapNotNull { uriStr ->
+                    try {
+                        val uri = Uri.parse(uriStr)
+                        ImageUtils.createMultipartBodyPart(context, uri, "attachment")
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                if (photoParts.isNotEmpty()) {
+                    repository.uploadPropertyPhotos(propertyId, photoParts)
+                }
+            }
+
+            // 3. Save property details
             val updatedProperty = original.copy(
                 title = state.title.trim(),
                 description = state.description.trim(),
@@ -151,7 +178,7 @@ class EditPropertyViewModel(
                         it.copy(
                             isSaving = false,
                             isSuccess = true,
-                            successMessage = "Property updated (local demo)."
+                            successMessage = "Property updated."
                         )
                     }
                 }
@@ -161,6 +188,15 @@ class EditPropertyViewModel(
                     }
                 }
         }
+    }
+
+    private fun extractImageKey(urlOrKey: String): String? {
+        if (urlOrKey.isBlank() || urlOrKey.startsWith("content://") || urlOrKey.startsWith("file://")) {
+            return null
+        }
+        return urlOrKey
+            .substringAfter("/user/image/", urlOrKey)
+            .removePrefix("/")
     }
 }
 

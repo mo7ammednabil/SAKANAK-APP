@@ -1,7 +1,13 @@
 package com.example.sakanak.feature.auth
 
-import com.example.sakanak.data.repository.UserRepositoryImpl
+import com.example.sakanak.core.network.NetworkResult
+import com.example.sakanak.data.remote.dto.AuthUserDto
+import com.example.sakanak.data.remote.dto.LoginDataDto
+import com.example.sakanak.data.remote.dto.ProfileDto
+import com.example.sakanak.data.remote.dto.UpdateProfileRequest
+import com.example.sakanak.domain.model.User
 import com.example.sakanak.domain.model.UserRole
+import com.example.sakanak.domain.repository.UserRepository
 import com.example.sakanak.feature.auth.confirmemail.ConfirmEmailViewModel
 import com.example.sakanak.feature.auth.forgotpassword.ForgotPasswordViewModel
 import com.example.sakanak.feature.auth.login.LoginViewModel
@@ -11,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import okhttp3.MultipartBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,7 +31,7 @@ import org.junit.Test
 class AuthViewModelsTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
-    private val fakeUserRepository = UserRepositoryImpl(remoteDataSource = null)
+    private val fakeUserRepository = FakeUserRepository()
 
     @Before
     fun setUp() {
@@ -113,7 +120,7 @@ class AuthViewModelsTest {
 
     @Test
     fun forgotPasswordViewModel_validatesEmailAndSetsDemoSuccessState() {
-        val vm = ForgotPasswordViewModel()
+        val vm = ForgotPasswordViewModel(userRepository = fakeUserRepository)
 
         vm.onEmailChange("not-an-email")
         vm.sendResetCode()
@@ -124,5 +131,67 @@ class AuthViewModelsTest {
         vm.sendResetCode()
         assertTrue(vm.uiState.value.isSuccess)
         assertNull(vm.uiState.value.errorMessage)
+    }
+
+    private class FakeUserRepository : UserRepository {
+        override suspend fun getCurrentUser(): User? = null
+
+        override suspend fun registerUser(
+            fullName: String,
+            email: String,
+            phone: String,
+            city: String,
+            role: String,
+            gender: String?,
+            university: String?,
+            faculty: String?,
+            district: String?,
+            password: String,
+            fcmToken: String?
+        ): NetworkResult<AuthUserDto> = NetworkResult.Success(
+            AuthUserDto(id = "test_user", fullName = fullName, email = email)
+        )
+
+        override suspend fun confirmOtp(email: String, otp: String): NetworkResult<Unit> =
+            NetworkResult.Success(Unit)
+
+        override suspend fun resendVerificationEmail(email: String): NetworkResult<Unit> =
+            NetworkResult.Success(Unit)
+
+        override suspend fun loginUser(
+            emailOrPhone: String,
+            password: String,
+            fcmToken: String?
+        ): NetworkResult<LoginDataDto> = NetworkResult.Success(
+            LoginDataDto(
+                accessToken = "test_access",
+                refreshToken = "test_refresh",
+                user = AuthUserDto(id = "test_user", fullName = "Test User", email = emailOrPhone)
+            )
+        )
+
+        override suspend fun forgotPassword(email: String): NetworkResult<Unit> =
+            NetworkResult.Success(Unit)
+
+        override suspend fun updatePassword(
+            email: String,
+            otp: String,
+            newPassword: String
+        ): NetworkResult<Unit> = NetworkResult.Success(Unit)
+
+        override suspend fun getProfile(): NetworkResult<ProfileDto> =
+            NetworkResult.Error(501, "Not implemented")
+
+        override suspend fun updateProfile(request: UpdateProfileRequest): NetworkResult<ProfileDto> =
+            NetworkResult.Error(501, "Not implemented")
+
+        override suspend fun switchRole(role: UserRole): NetworkResult<UserRole> =
+            NetworkResult.Success(role)
+
+        override suspend fun uploadProfileImage(attachment: MultipartBody.Part): NetworkResult<String> =
+            NetworkResult.Error(501, "Not implemented")
+
+        override suspend fun logout(allDevices: Boolean): NetworkResult<Unit> =
+            NetworkResult.Success(Unit)
     }
 }

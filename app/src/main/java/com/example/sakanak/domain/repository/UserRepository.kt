@@ -1,9 +1,13 @@
 package com.example.sakanak.domain.repository
 
 import com.example.sakanak.core.network.NetworkResult
-import com.example.sakanak.data.remote.dto.LoginResponse
-import com.example.sakanak.data.remote.dto.RegisterResponse
+import com.example.sakanak.data.remote.dto.AuthUserDto
+import com.example.sakanak.data.remote.dto.LoginDataDto
+import com.example.sakanak.data.remote.dto.ProfileDto
+import com.example.sakanak.data.remote.dto.UpdateProfileRequest
 import com.example.sakanak.domain.model.User
+import com.example.sakanak.domain.model.UserRole
+import okhttp3.MultipartBody
 
 interface UserRepository {
     suspend fun getCurrentUser(): User?
@@ -12,20 +16,37 @@ interface UserRepository {
         fullName: String,
         email: String,
         phone: String,
-        city: String,
+        city: String = "",
         role: String,
-        gender: String = "MALE",
+        gender: String? = null,
         university: String? = null,
         faculty: String? = null,
         district: String? = null,
-        password: String
-    ): NetworkResult<RegisterResponse>
+        password: String,
+        fcmToken: String? = null,
+    ): NetworkResult<AuthUserDto>
 
-    suspend fun checkEmailVerification(email: String): NetworkResult<Boolean>
+    suspend fun confirmOtp(email: String, otp: String): NetworkResult<Unit>
 
     suspend fun resendVerificationEmail(email: String): NetworkResult<Unit>
 
-    suspend fun loginUser(emailOrPhone: String, password: String): NetworkResult<LoginResponse>
+    suspend fun loginUser(
+        emailOrPhone: String,
+        password: String,
+        fcmToken: String? = null
+    ): NetworkResult<LoginDataDto>
 
     suspend fun forgotPassword(email: String): NetworkResult<Unit>
+
+    suspend fun updatePassword(email: String, otp: String, newPassword: String): NetworkResult<Unit>
+
+    suspend fun getProfile(): NetworkResult<ProfileDto>
+
+    suspend fun updateProfile(request: UpdateProfileRequest): NetworkResult<ProfileDto>
+
+    suspend fun switchRole(role: UserRole): NetworkResult<UserRole>
+
+    suspend fun uploadProfileImage(attachment: MultipartBody.Part): NetworkResult<String>
+
+    suspend fun logout(allDevices: Boolean = false): NetworkResult<Unit>
 }

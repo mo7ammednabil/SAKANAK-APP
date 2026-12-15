@@ -8,7 +8,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -26,11 +28,14 @@ class ExploreViewModel(
 
     private fun observeProperties() {
         viewModelScope.launch {
-            _uiState.flatMapLatest { state ->
-                studentRepository.searchAndFilterProperties(state.searchQuery, state.filterOptions)
-            }.collect { filteredList ->
-                _uiState.update { it.copy(properties = filteredList) }
-            }
+            _uiState
+                .map { Pair(it.searchQuery, it.filterOptions) }
+                .distinctUntilChanged()
+                .flatMapLatest { (query, filter) ->
+                    studentRepository.searchAndFilterProperties(query, filter)
+                }.collect { filteredList ->
+                    _uiState.update { it.copy(properties = filteredList) }
+                }
         }
     }
 

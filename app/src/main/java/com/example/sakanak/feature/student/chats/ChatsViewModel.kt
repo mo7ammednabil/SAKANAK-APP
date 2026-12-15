@@ -69,7 +69,7 @@ class ChatsViewModel(
         val trimmedText = textToSend.trim()
         val activeChatId = _uiState.value.activeChat?.id
         if (activeChatId != null && customText == null) {
-            _uiState.update { it.copy(currentMessageInput = "", backendNotice = "Local demo mode: messages are stored locally.") }
+            _uiState.update { it.copy(currentMessageInput = "", backendNotice = "Messages are stored locally.") }
             viewModelScope.launch {
                 studentRepository.sendMessage(activeChatId, trimmedText)
             }

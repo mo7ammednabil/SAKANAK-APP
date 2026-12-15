@@ -1,7 +1,12 @@
 package com.example.sakanak.feature.student.profile
 
+import android.content.Context
+import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.sakanak.core.common.Constants
+import com.example.sakanak.core.common.ImageUtils
 import com.example.sakanak.core.datastore.UserPreferencesRepository
 import com.example.sakanak.domain.model.BookingStatus
 import com.example.sakanak.domain.repository.StudentRepository
@@ -46,24 +51,46 @@ class ProfileViewModel(
     }
 
     fun updateProfile(
+        context: Context,
         name: String,
-        city: String,
+        phone: String,
+        gender: String,
         university: String,
         faculty: String,
-        avatarUrl: String?,
-        phone: String = uiState.value.profile.phone
+        avatarUrl: String?
     ) {
         viewModelScope.launch {
+            var uploadedAvatarUrl = avatarUrl
+
+            if (!avatarUrl.isNullOrBlank() && (avatarUrl.startsWith("content://") || avatarUrl.startsWith("file://"))) {
+                val uri = Uri.parse(avatarUrl)
+                val part = ImageUtils.createMultipartBodyPart(context, uri)
+                if (part != null) {
+                    val uploadResult = studentRepository.uploadProfileImage(part)
+                    uploadResult.onSuccess { key ->
+                        uploadedAvatarUrl = Constants.buildImageUrl(key)
+                    }.onFailure { err ->
+                        Log.e("ProfileViewModel", "Failed to upload profile image: ${err.message}")
+                    }
+                }
+            }
+
+            val finalAvatarUrl = if (!uploadedAvatarUrl.isNullOrBlank()) {
+                Constants.buildImageUrl(uploadedAvatarUrl)
+            } else {
+                uiState.value.profile.avatarUrl
+            }
+
             val updated = uiState.value.profile.copy(
                 name = name,
-                city = city,
+                phone = phone,
+                gender = gender,
                 university = university,
                 faculty = faculty,
-                avatarUrl = avatarUrl,
-                phone = phone
+                avatarUrl = finalAvatarUrl
             )
             studentRepository.updateStudentProfile(updated)
-            _uiState.update { it.copy(isEditSheetVisible = false) }
+            _uiState.update { it.copy(profile = updated, isEditSheetVisible = false) }
         }
     }
 

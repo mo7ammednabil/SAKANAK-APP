@@ -79,7 +79,7 @@ class CommunityViewModel(
                 _uiState.update {
                     it.copy(
                         isCreateDialogVisible = false,
-                        actionMessage = "Group \"$title\" created (local demo)."
+                        actionMessage = "Group \"$title\" created."
                     )
                 }
             }.onFailure { err ->
@@ -92,7 +92,7 @@ class CommunityViewModel(
         viewModelScope.launch {
             val result = studentRepository.joinRoommateGroup(groupId)
             result.onSuccess {
-                _uiState.update { it.copy(actionMessage = "Joined \"$groupTitle\" (local demo).") }
+                _uiState.update { it.copy(actionMessage = "Joined \"$groupTitle\".") }
             }.onFailure { err ->
                 _uiState.update { it.copy(errorMessage = err.message ?: "Unable to join group") }
             }

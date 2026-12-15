@@ -24,7 +24,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HomeWork
@@ -54,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.sakanak.R
 import com.example.sakanak.ui.components.EditProfileBottomSheet
+import com.example.sakanak.ui.components.InitialsAvatar
 import com.example.sakanak.ui.components.SakanakBadge
 import com.example.sakanak.ui.components.StudentBottomNavBar
 import com.example.sakanak.ui.components.StudentTopAppBar
@@ -111,28 +111,19 @@ fun ProfileScreen(
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Avatar Container with camera edit button
+                    // Avatar (edited from the Edit Profile sheet)
                     Box(
                         modifier = Modifier
                             .size(80.dp)
-                            .clip(CircleShape)
-                            .clickable { viewModel.toggleEditSheet(true) }
+                            .clip(CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (!profile.avatarUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = profile.avatarUrl,
-                                contentDescription = profile.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(id = R.drawable.onboarding1),
-                                contentDescription = profile.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                        InitialsAvatar(
+                            name = profile.name,
+                            avatarUrl = profile.avatarUrl,
+                            size = 80,
+                            fontSize = 28
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -399,21 +390,17 @@ fun ProfileScreen(
     }
 
     if (uiState.isEditSheetVisible) {
+        val context = androidx.compose.ui.platform.LocalContext.current
         EditProfileBottomSheet(
+            isOwner = false,
             currentName = profile.name,
-            currentCity = profile.city,
-            currentUniversityOrDistrict = profile.university,
-            currentFacultyOrRole = profile.faculty,
-            currentAvatarUrl = profile.avatarUrl,
             currentPhone = profile.phone,
-            thirdFieldLabel = "University (الجامعة)",
-            thirdFieldPlaceholder = "e.g. Cairo University, Ain Shams",
-            thirdIcon = Icons.Filled.School,
-            fourthFieldLabel = "Faculty / College (الكلية)",
-            fourthFieldPlaceholder = "e.g. Engineering, Medicine",
-            fourthIcon = Icons.Filled.Work,
-            onSave = { name, city, university, faculty, avatarUrl, phone ->
-                viewModel.updateProfile(name, city, university, faculty, avatarUrl, phone)
+            currentGender = profile.gender,
+            currentUniversity = profile.university,
+            currentFaculty = profile.faculty,
+            currentAvatarUrl = profile.avatarUrl,
+            onSaveStudent = { name, phone, gender, university, faculty, avatarUrl ->
+                viewModel.updateProfile(context, name, phone, gender, university, faculty, avatarUrl)
             },
             onDismiss = { viewModel.toggleEditSheet(false) }
         )

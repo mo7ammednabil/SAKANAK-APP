@@ -269,9 +269,9 @@ fun CommunityScreen(
 
     if (uiState.isCreateDialogVisible) {
         var title by remember { mutableStateOf("") }
-        var area by remember { mutableStateOf("Dokki") }
-        var university by remember { mutableStateOf("Cairo University") }
-        var price by remember { mutableStateOf("2500") }
+        var area by remember { mutableStateOf("") }
+        var university by remember { mutableStateOf("") }
+        var price by remember { mutableStateOf("") }
         var description by remember { mutableStateOf("") }
 
         AlertDialog(

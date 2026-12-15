@@ -526,7 +526,7 @@ fun BedCardItem(
 
                             Column {
                                 Text(
-                                    text = "${bed.bedName} • Move-in ${bed.moveInDate ?: "Sep 1"}",
+                                    text = bed.moveInDate?.let { "${bed.bedName} • Move-in $it" } ?: bed.bedName,
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = SakanakColors.TextSecondary,
                                         fontSize = 12.sp

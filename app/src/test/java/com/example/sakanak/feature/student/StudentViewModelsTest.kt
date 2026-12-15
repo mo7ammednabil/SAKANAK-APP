@@ -1,8 +1,8 @@
 package com.example.sakanak.feature.student
 
 import com.example.sakanak.data.repository.StudentRepositoryImpl
-import com.example.sakanak.domain.model.BookingStatus
 import com.example.sakanak.domain.model.FilterOptions
+import com.example.sakanak.domain.model.NotificationItem
 import com.example.sakanak.feature.student.bookings.BookingsViewModel
 import com.example.sakanak.feature.student.chats.ChatsViewModel
 import com.example.sakanak.feature.student.community.CommunityViewModel
@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -32,7 +33,7 @@ class StudentViewModelsTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        repository = StudentRepositoryImpl()
+        repository = StudentRepositoryImpl(remoteDataSource = null)
     }
 
     @After
@@ -41,21 +42,49 @@ class StudentViewModelsTest {
     }
 
     @Test
-    fun communityViewModel_filtersGroupsAndCreatesGroup() = runTest {
+    fun communityViewModel_startsEmptyAndCreatesGroup() = runTest {
         val vm = CommunityViewModel(repository)
         advanceUntilIdle()
-        val initialCount = vm.uiState.value.groups.size
-        assertTrue(initialCount > 0)
+        assertTrue(vm.uiState.value.groups.isEmpty())
+
+        vm.createGroup("New Study Group", "Dokki", "Cairo University", "2500", "Quiet flat")
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.groups.size)
+        assertEquals("New Study Group", vm.uiState.value.groups.first().title)
+        assertNotNull(vm.uiState.value.actionMessage)
+    }
+
+    @Test
+    fun communityViewModel_filtersGroupsByUniversity() = runTest {
+        repository.createRoommateGroup(
+            title = "Cairo Group",
+            area = "Dokki",
+            university = "Cairo University",
+            priceEgp = 2500,
+            description = "Quiet flat",
+            maxMembers = 4
+        )
+        repository.createRoommateGroup(
+            title = "Ain Shams Group",
+            area = "Nasr City",
+            university = "Ain Shams University",
+            priceEgp = 2200,
+            description = "Near campus",
+            maxMembers = 4
+        )
+
+        val vm = CommunityViewModel(repository)
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.groups.size)
 
         vm.selectFilter("Ain Shams")
         advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.groups.size)
         assertTrue(vm.uiState.value.groups.all { it.university.contains("Ain Shams", ignoreCase = true) })
 
         vm.selectFilter("All Groups")
-        vm.createGroup("New Study Group", "Dokki", "Cairo University", "2500", "Quiet flat")
         advanceUntilIdle()
-        assertEquals(initialCount + 1, vm.uiState.value.groups.size)
-        assertNotNull(vm.uiState.value.actionMessage)
+        assertEquals(2, vm.uiState.value.groups.size)
     }
 
     @Test
@@ -74,16 +103,30 @@ class StudentViewModelsTest {
 
     @Test
     fun notificationsViewModel_filtersByUnread() = runTest {
+        repository.restoreNotification(
+            NotificationItem("n1", "Booking Approved", "Your booking was approved.", "now", false),
+            0
+        )
+        repository.restoreNotification(
+            NotificationItem("n2", "Welcome", "Welcome to SAKANAK.", "1d ago", true),
+            1
+        )
+
         val vm = NotificationsViewModel(repository)
         advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.notifications.size)
 
         vm.selectFilter("Unread")
         advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.notifications.size)
         assertTrue(vm.uiState.value.notifications.all { !it.isRead })
     }
 
     @Test
     fun notificationsViewModel_deletesAndUndoesNotification() = runTest {
+        val notification = NotificationItem("n1", "Booking Approved", "Your booking was approved.", "now", false)
+        repository.restoreNotification(notification, 0)
+
         val vm = NotificationsViewModel(repository)
         advanceUntilIdle()
 
@@ -102,14 +145,18 @@ class StudentViewModelsTest {
     }
 
     @Test
-    fun bookingsViewModel_filtersBySelectedTab() = runTest {
+    fun bookingsViewModel_startsEmptyAndSwitchesTabs() = runTest {
         val vm = BookingsViewModel(repository)
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.bookings.all { it.status == BookingStatus.PENDING })
+
+        assertTrue(vm.uiState.value.bookings.isEmpty())
+        assertEquals(0, vm.uiState.value.selectedTab)
 
         vm.selectTab(1)
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.bookings.all { it.status != BookingStatus.PENDING })
+
+        assertEquals(1, vm.uiState.value.selectedTab)
+        assertTrue(vm.uiState.value.bookings.isEmpty())
     }
 
     @Test
@@ -127,18 +174,11 @@ class StudentViewModelsTest {
     }
 
     @Test
-    fun propertyDetailsViewModel_preservesSelectedBedOnFavoriteToggle() = runTest {
-        val vm = PropertyDetailsViewModel(repository, "p1")
+    fun propertyDetailsViewModel_withUnknownProperty_staysEmpty() = runTest {
+        val vm = PropertyDetailsViewModel(repository, "missing")
         advanceUntilIdle()
 
-        val secondAvailableBed = vm.uiState.value.property?.availableBeds?.last { !it.isOccupied }
-        assertNotNull(secondAvailableBed)
-        vm.selectBed(secondAvailableBed!!)
-
-        vm.toggleFavorite()
-        advanceUntilIdle()
-
-        assertEquals(secondAvailableBed.id, vm.uiState.value.selectedBed?.id)
+        assertNull(vm.uiState.value.property)
+        assertNull(vm.uiState.value.selectedBed)
     }
 }
-

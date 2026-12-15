@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,10 +31,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +48,7 @@ import com.example.sakanak.ui.components.SakanakBadge
 import com.example.sakanak.ui.components.SakanakButton
 import com.example.sakanak.ui.components.SakanakLogoHeader
 import com.example.sakanak.ui.components.SakanakSecondaryButton
+import com.example.sakanak.ui.components.SakanakTextField
 import com.example.sakanak.ui.theme.SakanakColors
 
 @Composable
@@ -52,6 +59,7 @@ fun ConfirmEmailScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var otpCode by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -98,7 +106,7 @@ fun ConfirmEmailScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "We sent a verification link to your email address. Please click the link to activate your account.",
+            text = "We sent a 6-digit verification OTP code to your email address. Please enter the code below to confirm your account.",
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = SakanakColors.TextSecondary,
                 fontSize = 14.sp,
@@ -143,6 +151,21 @@ fun ConfirmEmailScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        SakanakTextField(
+            value = otpCode,
+            onValueChange = { input ->
+                if (input.length <= 6 && input.all { it.isDigit() }) {
+                    otpCode = input
+                }
+            },
+            label = "6-Digit OTP Code",
+            placeholder = "123456",
+            leadingIcon = Icons.Outlined.Lock,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         uiState.resendSuccessMessage?.let { msg ->
             SakanakBadge(
                 text = msg,
@@ -167,21 +190,21 @@ fun ConfirmEmailScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Check Verification Button
+        // Confirm OTP Button
         SakanakButton(
-            text = "I've Verified My Email",
+            text = "Confirm OTP",
             showArrow = true,
             isLoading = uiState.isCheckingVerification,
-            onClick = { viewModel.checkEmailVerification(onVerificationSuccess) }
+            onClick = { viewModel.confirmOtp(otpCode, onVerificationSuccess) }
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
         // Resend Verification Email Button with Cooldown
         val resendText = if (uiState.cooldownSeconds > 0) {
-            "Resend Email in ${uiState.cooldownSeconds}s"
+            "Resend OTP in ${uiState.cooldownSeconds}s"
         } else {
-            "Resend Email"
+            "Resend OTP Code"
         }
 
         SakanakSecondaryButton(

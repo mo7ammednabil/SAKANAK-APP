@@ -1,45 +1,60 @@
 package com.example.sakanak.data.remote.dto
 
-data class RegisterRequest(
+import com.google.gson.annotations.SerializedName
+
+// ---------- Auth Requests ----------
+
+data class SignupRequest(
+    val role: BackendRole,
     val fullName: String,
     val email: String,
     val phone: String,
-    val city: String,
-    val role: String,
-    val gender: String,
-    val university: String? = null,
-    val faculty: String? = null,
-    val district: String? = null,
-    val password: String
+    val password: String,
+    @SerializedName("FCM") val fcmToken: String? = null
 )
 
-data class RegisterResponse(
-    val userId: String,
+data class ConfirmOtpRequest(
     val email: String,
-    val requiresVerification: Boolean = true
+    val otp: String
+)
+
+data class EmailRequest(
+    val email: String
 )
 
 data class LoginRequest(
-    val emailOrPhone: String,
-    val password: String
+    val identifier: String,
+    val password: String,
+    @SerializedName("FCM") val fcmToken: String? = null
 )
 
-data class LoginResponse(
-    val userId: String,
-    val token: String? = null,
-    val role: String,
+data class ResetPasswordRequest(
     val email: String,
-    val isEmailVerified: Boolean
+    val otp: String,
+    val newPassword: String
 )
 
-data class CheckVerificationRequest(
-    val email: String
+data class LogoutRequest(
+    val actions: Int = LogoutAction.THIS_SESSION
 )
 
-data class EmailVerificationStatusResponse(
-    val isVerified: Boolean
+// ---------- Auth Responses ----------
+
+data class AuthUserDto(
+    @SerializedName("_id") val id: String,
+    val fullName: String,
+    val email: String,
+    val role: BackendRole = BackendRole.STUDENT,
+    val image: String? = null
 )
 
-data class ResendVerificationRequest(
-    val email: String
+data class LoginDataDto(
+    @SerializedName("access_token") val accessToken: String,
+    @SerializedName("refresh_token") val refreshToken: String,
+    val user: AuthUserDto
+)
+
+data class TokenPairDto(
+    @SerializedName("access_token") val accessToken: String,
+    @SerializedName("refresh_token") val refreshToken: String
 )

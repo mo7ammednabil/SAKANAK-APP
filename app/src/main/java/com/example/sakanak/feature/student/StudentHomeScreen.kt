@@ -102,7 +102,7 @@ fun StudentHomeScreen(
             ) {
                 Column {
                     Text(
-                        text = "Good morning, ${uiState.profile.name.split(" ").firstOrNull() ?: "Student"}",
+                        text = "Good morning, ${uiState.profile.name.substringBefore(" ").ifBlank { "Student" }}",
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = SakanakColors.TextPrimary,

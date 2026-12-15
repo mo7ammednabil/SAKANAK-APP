@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -31,6 +32,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,6 +56,8 @@ fun ForgotPasswordScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var otpCode by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -140,7 +146,7 @@ fun ForgotPasswordScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Enter your registered email address and we will send you a verification code.",
+            text = "Enter your registered email address and we will send you an OTP verification code to reset your password.",
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = SakanakColors.TextSecondary,
                 fontSize = 14.sp
@@ -167,36 +173,71 @@ fun ForgotPasswordScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
                 )
 
-                uiState.errorMessage?.let { error ->
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = SakanakColors.Error,
-                            fontSize = 12.sp
-                        )
-                    )
-                }
-
                 if (uiState.isSuccess) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "Local demo mode: email delivery is unavailable until backend integration.",
+                        text = "An OTP code was sent if the email is registered. Enter the OTP and your new password below:",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = SakanakColors.Secondary,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
+                            fontSize = 13.sp
                         )
                     )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    SakanakTextField(
+                        value = otpCode,
+                        onValueChange = { input ->
+                            if (input.length <= 6 && input.all { it.isDigit() }) otpCode = input
+                        },
+                        label = "6-Digit OTP Code",
+                        placeholder = "123456",
+                        leadingIcon = Icons.Outlined.Lock,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    SakanakTextField(
+                        value = newPassword,
+                        onValueChange = { newPassword = it },
+                        label = "New Password",
+                        placeholder = "••••••••",
+                        leadingIcon = Icons.Outlined.Lock,
+                        isPassword = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                    )
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    SakanakButton(
+                        text = "Update Password",
+                        showArrow = true,
+                        onClick = {
+                            viewModel.resetPassword(otpCode, newPassword, onResetCodeSent)
+                        }
+                    )
+                } else {
+                    uiState.errorMessage?.let { error ->
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = SakanakColors.Error,
+                                fontSize = 12.sp
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    SakanakButton(
+                        text = "Send Reset Code",
+                        showArrow = true,
+                        onClick = { viewModel.sendResetCode() }
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                SakanakButton(
-                    text = "Send Reset Code",
-                    showArrow = true,
-                    onClick = { viewModel.sendResetCode() }
-                )
             }
         }
 

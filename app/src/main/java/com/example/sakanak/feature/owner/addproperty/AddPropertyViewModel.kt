@@ -1,7 +1,10 @@
 package com.example.sakanak.feature.owner.addproperty
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.sakanak.core.common.ImageUtils
 import com.example.sakanak.domain.repository.OwnerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -207,7 +210,7 @@ class AddPropertyViewModel(
         }
     }
 
-    fun submitProperty() {
+    fun submitProperty(context: Context? = null) {
         for (step in 1..TOTAL_STEPS) {
             val error = validateStep(step)
             if (error != null) {
@@ -219,7 +222,18 @@ class AddPropertyViewModel(
         val form = _uiState.value.formState
         _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
         viewModelScope.launch {
-            val result = repository.addProperty(form)
+            val photoParts = context?.let { ctx ->
+                form.imageUrls.mapNotNull { uriStr ->
+                    try {
+                        val uri = Uri.parse(uriStr)
+                        ImageUtils.createMultipartBodyPart(ctx, uri, "attachment")
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            } ?: emptyList()
+
+            val result = repository.addProperty(form, photoParts)
             result.onSuccess { newId ->
                 _uiState.update { it.copy(isSubmitting = false, isSuccess = true, createdPropertyId = newId) }
             }.onFailure { err ->

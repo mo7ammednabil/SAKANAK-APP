@@ -1,71 +1,47 @@
 package com.example.sakanak.data.repository
 
+import com.example.sakanak.core.di.NetworkModule
 import com.example.sakanak.core.network.NetworkResult
+import com.example.sakanak.core.network.Outcome
+import com.example.sakanak.core.network.SessionManager
+import com.example.sakanak.core.network.toNetworkResult
+import com.example.sakanak.data.mapper.BackendMappers.toBackendRole
+import com.example.sakanak.data.mapper.BackendMappers.toDomainRole
+import com.example.sakanak.data.mapper.BackendMappers.toDomainUser
 import com.example.sakanak.data.remote.datasource.RemoteDataSource
-import com.example.sakanak.data.remote.dto.CheckVerificationRequest
+import com.example.sakanak.data.remote.dto.AuthUserDto
+import com.example.sakanak.data.remote.dto.ConfirmOtpRequest
+import com.example.sakanak.data.remote.dto.EmailRequest
+import com.example.sakanak.data.remote.dto.LoginDataDto
 import com.example.sakanak.data.remote.dto.LoginRequest
-import com.example.sakanak.data.remote.dto.LoginResponse
-import com.example.sakanak.data.remote.dto.RegisterRequest
-import com.example.sakanak.data.remote.dto.RegisterResponse
-import com.example.sakanak.data.remote.dto.ResendVerificationRequest
+import com.example.sakanak.data.remote.dto.LogoutAction
+import com.example.sakanak.data.remote.dto.LogoutRequest
+import com.example.sakanak.data.remote.dto.ProfileDto
+import com.example.sakanak.data.remote.dto.ResetPasswordRequest
+import com.example.sakanak.data.remote.dto.SignupRequest
+import com.example.sakanak.data.remote.dto.SwitchRoleRequest
+import com.example.sakanak.data.remote.dto.UpdateProfileRequest
 import com.example.sakanak.domain.model.User
 import com.example.sakanak.domain.model.UserRole
 import com.example.sakanak.domain.repository.UserRepository
+import okhttp3.MultipartBody
 
 class UserRepositoryImpl(
-    private val remoteDataSource: RemoteDataSource? = null
+    private val remoteDataSource: RemoteDataSource? = NetworkModule.remoteDataSource
 ) : UserRepository {
 
-    private data class MockAccount(
-        val id: String,
-        val fullName: String,
-        val email: String,
-        val phone: String,
-        val city: String,
-        val role: UserRole,
-        val gender: String,
-        val password: String,
-        var isEmailVerified: Boolean
-    )
-
-    private val mockAccounts = mutableListOf(
-        MockAccount(
-            id = "student_1",
-            fullName = "Omar Hassan",
-            email = "omar.hassan@eng.cu.edu.eg",
-            phone = "01098765432",
-            city = "Cairo",
-            role = UserRole.STUDENT,
-            gender = "MALE",
-            password = "password123",
-            isEmailVerified = true
-        ),
-        MockAccount(
-            id = "owner_1",
-            fullName = "Tarek Mansour",
-            email = "tarek.mansour@sakanak.com",
-            phone = "01012345678",
-            city = "Giza",
-            role = UserRole.PROPERTY_OWNER,
-            gender = "MALE",
-            password = "password123",
-            isEmailVerified = true
-        )
-    )
-
-    private var currentAccount: MockAccount? = null
+    private var cachedUser: User? = null
 
     override suspend fun getCurrentUser(): User? {
-        val account = currentAccount ?: return null
-        return User(
-            id = account.id,
-            name = account.fullName,
-            email = account.email,
-            phone = account.phone,
-            city = account.city,
-            role = account.role,
-            isEmailVerified = account.isEmailVerified
-        )
+        cachedUser?.let { return it }
+        val remote = remoteDataSource ?: return null
+        if (!NetworkModule.getAccessToken().isNullOrBlank()) {
+            val outcome = remote.getProfile()
+            if (outcome is Outcome.Ok) {
+                return outcome.value.toDomainUser().also { cachedUser = it }
+            }
+        }
+        return null
     }
 
     override suspend fun registerUser(
@@ -74,165 +50,128 @@ class UserRepositoryImpl(
         phone: String,
         city: String,
         role: String,
-        gender: String,
+        gender: String?,
         university: String?,
         faculty: String?,
         district: String?,
-        password: String
-    ): NetworkResult<RegisterResponse> {
-        val remote = remoteDataSource
-        if (remote == null) {
-            val normalizedEmail = email.trim().lowercase()
-            val normalizedPhone = phone.trim()
-            if (mockAccounts.any { it.email.equals(normalizedEmail, ignoreCase = true) || it.phone == normalizedPhone }) {
-                return NetworkResult.Error(409, "An account with this email or phone already exists.")
-            }
-            val parsedRole = UserRole.fromString(role)
-            val newAccount = MockAccount(
-                id = "user_${System.currentTimeMillis()}",
-                fullName = fullName.trim(),
-                email = normalizedEmail,
-                phone = normalizedPhone,
-                city = city.trim(),
-                role = parsedRole,
-                gender = gender,
-                password = password,
-                isEmailVerified = false
-            )
-            mockAccounts.add(newAccount)
-            currentAccount = newAccount
-            return NetworkResult.Success(
-                RegisterResponse(
-                    userId = newAccount.id,
-                    email = newAccount.email,
-                    requiresVerification = true
-                )
-            )
-        }
+        password: String,
+        fcmToken: String?
+    ): NetworkResult<AuthUserDto> {
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        val parsedRole = UserRole.fromString(role)
+        val backendRole = parsedRole.toBackendRole()
 
-        return try {
-            val response = remote.register(
-                RegisterRequest(
-                    fullName = fullName,
-                    email = email,
-                    phone = phone,
-                    city = city,
-                    role = role,
-                    gender = gender,
-                    university = university,
-                    faculty = faculty,
-                    district = district,
-                    password = password
-                )
+        return remote.signup(
+            SignupRequest(
+                role = backendRole,
+                fullName = fullName.trim(),
+                email = email.trim().lowercase(),
+                phone = phone.trim(),
+                password = password,
+                fcmToken = fcmToken
             )
-            if (response.isSuccessful && response.body()?.success == true) {
-                val data = response.body()?.data ?: RegisterResponse(userId = "1", email = email)
-                NetworkResult.Success(data)
-            } else {
-                val errorMsg = response.body()?.message ?: response.errorBody()?.string() ?: "Registration failed"
-                NetworkResult.Error(response.code(), errorMsg)
-            }
-        } catch (e: Exception) {
-            NetworkResult.Exception(e)
-        }
+        ).toNetworkResult()
     }
 
-    override suspend fun checkEmailVerification(email: String): NetworkResult<Boolean> {
-        val remote = remoteDataSource
-        if (remote == null) {
-            val account = mockAccounts.find { it.email.equals(email.trim(), ignoreCase = true) }
-            if (account != null) {
-                account.isEmailVerified = true
-                currentAccount = account
-            }
-            return NetworkResult.Success(true)
-        }
-
-        return try {
-            val response = remote.checkEmailVerification(CheckVerificationRequest(email = email))
-            if (response.isSuccessful && response.body()?.success == true) {
-                val isVerified = response.body()?.data?.isVerified ?: false
-                NetworkResult.Success(isVerified)
-            } else {
-                val errorMsg = response.body()?.message ?: response.errorBody()?.string() ?: "Verification check failed"
-                NetworkResult.Error(response.code(), errorMsg)
-            }
-        } catch (e: Exception) {
-            NetworkResult.Exception(e)
-        }
+    override suspend fun confirmOtp(email: String, otp: String): NetworkResult<Unit> {
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        return remote.confirmOtp(ConfirmOtpRequest(email = email.trim().lowercase(), otp = otp.trim()))
+            .toNetworkResult()
     }
 
     override suspend fun resendVerificationEmail(email: String): NetworkResult<Unit> {
-        val remote = remoteDataSource ?: return NetworkResult.Success(Unit)
-        return try {
-            val response = remote.resendVerificationEmail(ResendVerificationRequest(email = email))
-            if (response.isSuccessful && response.body()?.success == true) {
-                NetworkResult.Success(Unit)
-            } else {
-                val errorMsg = response.body()?.message ?: response.errorBody()?.string() ?: "Failed to resend email"
-                NetworkResult.Error(response.code(), errorMsg)
-            }
-        } catch (e: Exception) {
-            NetworkResult.Exception(e)
-        }
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        return remote.resendOtp(EmailRequest(email = email.trim().lowercase()))
+            .toNetworkResult()
     }
 
-    override suspend fun loginUser(emailOrPhone: String, password: String): NetworkResult<LoginResponse> {
-        val remote = remoteDataSource
-        if (remote == null) {
-            val input = emailOrPhone.trim()
-            val account = mockAccounts.find {
-                it.email.equals(input, ignoreCase = true) || it.phone == input
-            } ?: return NetworkResult.Error(401, "Invalid email/phone or password.")
-
-            if (account.password != password) {
-                return NetworkResult.Error(401, "Invalid email/phone or password.")
-            }
-
-            currentAccount = account
-            return NetworkResult.Success(
-                LoginResponse(
-                    userId = account.id,
-                    token = null,
-                    role = account.role.name,
-                    email = account.email,
-                    isEmailVerified = account.isEmailVerified
-                )
+    override suspend fun loginUser(
+        emailOrPhone: String,
+        password: String,
+        fcmToken: String?
+    ): NetworkResult<LoginDataDto> {
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        val outcome = remote.login(
+            LoginRequest(
+                identifier = emailOrPhone.trim(),
+                password = password,
+                fcmToken = fcmToken
             )
+        )
+        if (outcome is Outcome.Ok) {
+            NetworkModule.saveTokens(outcome.value.accessToken, outcome.value.refreshToken)
+            cachedUser = outcome.value.user.toDomainUser()
         }
-
-        return try {
-            val response = remote.login(LoginRequest(emailOrPhone = emailOrPhone, password = password))
-            if (response.isSuccessful && response.body()?.success == true) {
-                val data = response.body()?.data ?: LoginResponse(
-                    userId = "1",
-                    token = null,
-                    role = UserRole.STUDENT.name,
-                    email = emailOrPhone,
-                    isEmailVerified = true
-                )
-                NetworkResult.Success(data)
-            } else {
-                val errorMsg = response.body()?.message ?: response.errorBody()?.string() ?: "Login failed"
-                NetworkResult.Error(response.code(), errorMsg)
-            }
-        } catch (e: Exception) {
-            NetworkResult.Exception(e)
-        }
+        return outcome.toNetworkResult()
     }
 
     override suspend fun forgotPassword(email: String): NetworkResult<Unit> {
-        val remote = remoteDataSource ?: return NetworkResult.Success(Unit)
-        return try {
-            val response = remote.forgotPassword(ResendVerificationRequest(email = email))
-            if (response.isSuccessful && response.body()?.success == true) {
-                NetworkResult.Success(Unit)
-            } else {
-                val errorMsg = response.body()?.message ?: response.errorBody()?.string() ?: "Failed to send reset code"
-                NetworkResult.Error(response.code(), errorMsg)
-            }
-        } catch (e: Exception) {
-            NetworkResult.Exception(e)
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        return remote.forgotPassword(EmailRequest(email = email.trim().lowercase()))
+            .toNetworkResult()
+    }
+
+    override suspend fun updatePassword(email: String, otp: String, newPassword: String): NetworkResult<Unit> {
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        val outcome = remote.updatePassword(
+            ResetPasswordRequest(
+                email = email.trim().lowercase(),
+                otp = otp.trim(),
+                newPassword = newPassword
+            )
+        )
+        if (outcome is Outcome.Ok) {
+            NetworkModule.clearTokens()
+            cachedUser = null
         }
+        return outcome.toNetworkResult()
+    }
+
+    override suspend fun getProfile(): NetworkResult<ProfileDto> {
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        val outcome = remote.getProfile()
+        if (outcome is Outcome.Ok) {
+            cachedUser = outcome.value.toDomainUser()
+        }
+        return outcome.toNetworkResult()
+    }
+
+    override suspend fun updateProfile(request: UpdateProfileRequest): NetworkResult<ProfileDto> {
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        val outcome = remote.updateProfile(request)
+        if (outcome is Outcome.Ok) {
+            cachedUser = outcome.value.toDomainUser()
+        }
+        return outcome.toNetworkResult()
+    }
+
+    override suspend fun switchRole(role: UserRole): NetworkResult<UserRole> {
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        val outcome = remote.switchRole(SwitchRoleRequest(role = role.toBackendRole()))
+        return when (outcome) {
+            is Outcome.Ok -> {
+                val resolved = outcome.value.role.toDomainRole()
+                cachedUser = cachedUser?.copy(role = resolved)
+                NetworkResult.Success(resolved)
+            }
+            is Outcome.Fail -> Outcome.Fail(outcome.error).toNetworkResult()
+        }
+    }
+
+    override suspend fun uploadProfileImage(attachment: MultipartBody.Part): NetworkResult<String> {
+        val remote = remoteDataSource ?: return NetworkResult.Error(503, "No network available")
+        return remote.uploadProfileImage(attachment).toNetworkResult()
+    }
+
+    override suspend fun logout(allDevices: Boolean): NetworkResult<Unit> {
+        val remote = remoteDataSource
+        if (remote != null) {
+            val actions = if (allDevices) LogoutAction.ALL_DEVICES else LogoutAction.THIS_SESSION
+            runCatching { remote.logout(LogoutRequest(actions = actions)) }
+        }
+        NetworkModule.clearTokens()
+        cachedUser = null
+        SessionManager.emitLoggedOut()
+        return NetworkResult.Success(Unit)
     }
 }

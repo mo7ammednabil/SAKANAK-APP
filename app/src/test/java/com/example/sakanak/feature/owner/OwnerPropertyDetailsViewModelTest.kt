@@ -1,9 +1,11 @@
 package com.example.sakanak.feature.owner
 
 import com.example.sakanak.data.repository.OwnerRepositoryImpl
+import com.example.sakanak.domain.model.AddPropertyFormState
 import com.example.sakanak.feature.owner.propertydetails.OwnerPropertyDetailsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -19,13 +21,11 @@ class OwnerPropertyDetailsViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var repository: OwnerRepositoryImpl
-    private lateinit var viewModel: OwnerPropertyDetailsViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        repository = OwnerRepositoryImpl()
-        viewModel = OwnerPropertyDetailsViewModel(repository, "p1")
+        repository = OwnerRepositoryImpl(remoteDataSource = null)
     }
 
     @After
@@ -33,21 +33,44 @@ class OwnerPropertyDetailsViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private suspend fun addProperty(): String = repository.addProperty(
+        AddPropertyFormState(
+            title = "Dokki Student Flat",
+            monthlyPriceEgp = "4500",
+            universityProximity = "Cairo University",
+            areaDistrict = "Dokki",
+            address = "12 El-Tahrir St",
+            bedroomsCount = 1,
+            totalBedsCount = 1
+        )
+    ).getOrThrow()
+
     @Test
-    fun loadPropertyDetails_loadsCorrectProperty() = runTest {
+    fun loadPropertyDetails_loadsCreatedProperty() = runTest {
+        val propertyId = addProperty()
+        val viewModel = OwnerPropertyDetailsViewModel(repository, propertyId)
+
         testDispatcher.scheduler.advanceUntilIdle()
+
         val property = viewModel.uiState.value.property
         assertNotNull(property)
-        assertEquals("p1", property?.id)
+        assertEquals(propertyId, property?.id)
         assertEquals("Dokki Student Flat", property?.title)
     }
 
     @Test
-    fun confirmMoveIn_updatesPropertyAndActionMessage() = runTest {
-        testDispatcher.scheduler.advanceUntilIdle()
-        viewModel.confirmMoveIn("r2", "bed_c")
+    fun confirmMoveIn_onAvailableBedSetsError() = runTest {
+        val propertyId = addProperty()
+        val property = repository.getPropertyDetails(propertyId).first()
+        val room = property!!.rooms.first()
+        val bed = room.beds.first()
+
+        val viewModel = OwnerPropertyDetailsViewModel(repository, propertyId)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        assertNotNull(viewModel.uiState.value.actionMessage)
+        viewModel.confirmMoveIn(room.id, bed.id)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.errorMessage)
     }
 }

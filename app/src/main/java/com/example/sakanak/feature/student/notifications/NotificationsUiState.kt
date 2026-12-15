@@ -5,6 +5,6 @@ import com.example.sakanak.domain.model.NotificationItem
 data class NotificationsUiState(
     val notifications: List<NotificationItem> = emptyList(),
     val selectedFilter: String = "All",
-    val unreadCount: Int = 2,
+    val unreadCount: Int = 0,
     val isLoading: Boolean = false
 )

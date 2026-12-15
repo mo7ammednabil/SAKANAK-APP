@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class PropertyDetailsViewModel(
     private val studentRepository: StudentRepository,
@@ -62,7 +63,9 @@ class PropertyDetailsViewModel(
         viewModelScope.launch {
             val result = studentRepository.submitBookingRequest(
                 propertyId = currentProp.id,
-                bedId = selectedBed.id
+                bedId = selectedBed.id,
+                moveInDate = LocalDate.now().plusDays(1).toString(),
+                durationMonths = 9
             )
             result.onSuccess {
                 _uiState.update {

@@ -1,6 +1,7 @@
 package com.example.sakanak.core.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -19,7 +20,9 @@ import com.example.sakanak.core.common.Constants
 import com.example.sakanak.core.datastore.UserPreferencesRepository
 import com.example.sakanak.core.di.NetworkModule
 import com.example.sakanak.core.di.StudentViewModelFactory
-import com.example.sakanak.data.mock.SharedMockDataSource
+import com.example.sakanak.core.fcm.FcmTokenManager
+import com.example.sakanak.core.network.SessionEvent
+import com.example.sakanak.core.network.SessionManager
 import com.example.sakanak.data.remote.datasource.RemoteDataSource
 import com.example.sakanak.data.repository.OwnerRepositoryImpl
 import com.example.sakanak.data.repository.StudentRepositoryImpl
@@ -87,16 +90,26 @@ fun NavGraph(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val userPreferencesRepository = remember { UserPreferencesRepository(context) }
-    val sharedMockDataSource = remember { SharedMockDataSource() }
-    val studentRepository = remember { StudentRepositoryImpl(sharedMockDataSource) }
-    val ownerRepository = remember { OwnerRepositoryImpl(sharedMockDataSource) }
-    val userRepository = remember {
-        UserRepositoryImpl(
-            remoteDataSource = if (Constants.USE_MOCK_DATA) null else RemoteDataSource(NetworkModule.apiService)
-        )
-    }
+    val studentRepository = remember { StudentRepositoryImpl(NetworkModule.remoteDataSource) }
+    val ownerRepository = remember { OwnerRepositoryImpl(NetworkModule.remoteDataSource) }
+    val userRepository = remember { UserRepositoryImpl(NetworkModule.remoteDataSource) }
     fun routeForRole(role: UserRole): String =
         if (role == UserRole.PROPERTY_OWNER) Screen.OwnerHome.route else Screen.StudentHome.route
+
+    LaunchedEffect(navController) {
+        SessionManager.events.collect { event ->
+            when (event) {
+                SessionEvent.SessionExpired, SessionEvent.LoggedOut -> {
+                    userPreferencesRepository.clearSession()
+                    NetworkModule.clearTokens()
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -118,6 +131,9 @@ fun NavGraph(
                 },
                 onNavigateToLogin = {
                     navController.safeNavigate(Screen.Login.route, popUpToRoute = Screen.Splash.route)
+                },
+                onNavigateToHome = { role ->
+                    navController.safeNavigate(routeForRole(role), popUpToRoute = Screen.Splash.route)
                 }
             )
         }
@@ -143,7 +159,11 @@ fun NavGraph(
                 factory = object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
                     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                        LoginViewModel(userRepository, userPreferencesRepository) as T
+                        LoginViewModel(
+                            userRepository,
+                            userPreferencesRepository,
+                            fcmTokenProvider = { FcmTokenManager.fetchFcmToken(context.applicationContext) }
+                        ) as T
                 }
             )
             LoginScreen(
@@ -168,7 +188,11 @@ fun NavGraph(
                 factory = object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
                     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                        SignupViewModel(userRepository, userPreferencesRepository) as T
+                        SignupViewModel(
+                            userRepository,
+                            userPreferencesRepository,
+                            fcmTokenProvider = { FcmTokenManager.fetchFcmToken(context.applicationContext) }
+                        ) as T
                 }
             )
             SignupScreen(
@@ -266,7 +290,7 @@ fun NavGraph(
             route = Screen.PropertyDetails.route,
             arguments = listOf(navArgument("propertyId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val propertyId = backStackEntry.arguments?.getString("propertyId") ?: "p1"
+            val propertyId = backStackEntry.arguments?.getString("propertyId").orEmpty()
             val detailsViewModel: PropertyDetailsViewModel = viewModel(
                 factory = StudentViewModelFactory(studentRepository, propertyId = propertyId)
             )
@@ -323,7 +347,7 @@ fun NavGraph(
             route = Screen.ChatDetail.route,
             arguments = listOf(navArgument("chatId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val chatId = backStackEntry.arguments?.getString("chatId") ?: "c1"
+            val chatId = backStackEntry.arguments?.getString("chatId").orEmpty()
             val chatsViewModel: ChatsViewModel = viewModel(
                 factory = StudentViewModelFactory(studentRepository)
             )

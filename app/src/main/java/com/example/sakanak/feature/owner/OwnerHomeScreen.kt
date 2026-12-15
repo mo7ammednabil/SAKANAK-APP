@@ -131,7 +131,10 @@ fun OwnerHomeScreen(
             val detailsFactory = remember(ownerRepository, sub.propertyId) {
                 OwnerViewModelFactory(ownerRepository, propertyId = sub.propertyId)
             }
-            val detailsVm: OwnerPropertyDetailsViewModel = viewModel(factory = detailsFactory)
+            val detailsVm: OwnerPropertyDetailsViewModel = viewModel(
+                key = "owner_property_details_${sub.propertyId}",
+                factory = detailsFactory
+            )
             OwnerPropertyDetailsScreen(
                 viewModel = detailsVm,
                 onNavigateBack = { currentSubDestination = OwnerSubDestination.TabView },
@@ -144,7 +147,10 @@ fun OwnerHomeScreen(
             val editFactory = remember(ownerRepository, sub.propertyId) {
                 OwnerViewModelFactory(ownerRepository, propertyId = sub.propertyId)
             }
-            val editVm: EditPropertyViewModel = viewModel(factory = editFactory)
+            val editVm: EditPropertyViewModel = viewModel(
+                key = "owner_edit_property_${sub.propertyId}",
+                factory = editFactory
+            )
             EditPropertyScreen(
                 viewModel = editVm,
                 onNavigateBack = { currentSubDestination = OwnerSubDestination.TabView },

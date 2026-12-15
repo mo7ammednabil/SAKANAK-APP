@@ -56,8 +56,8 @@ data class OwnerBed(
 data class OwnerRoom(
     val id: String,
     val roomName: String,              // e.g. "Room 1", "Room 2"
-    val bedCount: Int = 2,
-    val roomType: String = "Master",   // e.g. "Master", "Balcony", "Standard"
+    val bedCount: Int = 0,
+    val roomType: String = "",         // e.g. "Master", "Balcony", "Standard"
     val beds: List<OwnerBed> = emptyList()
 )
 
@@ -67,27 +67,27 @@ data class OwnerProperty(
     val description: String = "",       // e.g. "Spacious 2BR apartment for students"
     val priceEgp: Int,                 // e.g. 4500
     val status: OwnerPropertyStatus = OwnerPropertyStatus.ACTIVE,
-    val isVerified: Boolean = true,
+    val isVerified: Boolean = false,
     val address: String,               // e.g. "12 El-Tahrir St, Dokki"
     val area: String,                  // e.g. "Dokki"
     val city: String,                  // e.g. "Giza"
-    val governorate: String = "Giza",
-    val university: String = "Cairo University",
-    val distanceText: String = "5 min walk",
-    val bedroomsCount: Int = 2,
-    val totalBeds: Int = 4,
-    val bathroomsCount: Int = 1,
-    val capacity: Int = 4,
-    val isFurnished: Boolean = true,
-    val hasAc: Boolean = true,
-    val hasWifi: Boolean = true,
-    val amenities: List<String> = listOf("Wi-Fi", "AC", "Washing Machine", "Desk", "Kitchen"),
-    val houseRules: List<String> = listOf("No smoking inside", "Quiet hours after 11 PM"),
+    val governorate: String = "",
+    val university: String = "",
+    val distanceText: String = "",
+    val bedroomsCount: Int = 0,
+    val totalBeds: Int = 0,
+    val bathroomsCount: Int = 0,
+    val capacity: Int = 0,
+    val isFurnished: Boolean = false,
+    val hasAc: Boolean = false,
+    val hasWifi: Boolean = false,
+    val amenities: List<String> = emptyList(),
+    val houseRules: List<String> = emptyList(),
     val images: List<String> = emptyList(),
     val rooms: List<OwnerRoom> = emptyList(),
-    val latitude: Double? = 30.0444,
-    val longitude: Double? = 31.2357,
-    val liveLocationAddress: String? = "30.0444° N, 31.2357° E • Dokki, Giza"
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val liveLocationAddress: String? = null
 ) {
     val occupiedBedsCount: Int
         get() = rooms.flatMap { it.beds }.count { it.status == BedStatus.OCCUPIED }
@@ -111,26 +111,26 @@ data class OwnerBookingRequest(
     val major: String,                 // e.g. "Engineering"
     val propertyId: String,
     val propertyTitle: String,         // e.g. "Dokki 2BR"
-    val roomName: String = "Room 1",
-    val bedId: String = "bed_a",
-    val bedName: String = "Bed A",
-    val priceEgp: Int = 4500,
-    val moveInDate: String = "Sep 1, 2025",
-    val durationMonths: Int = 9,
-    val timeAgo: String = "2h ago",
+    val roomName: String = "",
+    val bedId: String = "",
+    val bedName: String = "",
+    val priceEgp: Int = 0,
+    val moveInDate: String = "",
+    val durationMonths: Int = 0,
+    val timeAgo: String = "",
     val status: BookingRequestStatus = BookingRequestStatus.PENDING,
     val studentPhone: String? = null
 )
 
 data class OwnerDashboardStats(
-    val totalListings: Int = 3,
-    val totalBeds: Int = 9,
-    val bedsOpen: Int = 5,
-    val occupiedBeds: Int = 3,
-    val pendingBeds: Int = 1,
-    val monthlyRevenueEgp: Int = 16500,
-    val occupancyPercentage: Int = 25,
-    val pendingRequestsCount: Int = 3
+    val totalListings: Int = 0,
+    val totalBeds: Int = 0,
+    val bedsOpen: Int = 0,
+    val occupiedBeds: Int = 0,
+    val pendingBeds: Int = 0,
+    val monthlyRevenueEgp: Int = 0,
+    val occupancyPercentage: Int = 0,
+    val pendingRequestsCount: Int = 0
 )
 
 data class OwnerActivityItem(
@@ -145,20 +145,20 @@ data class AddPropertyFormState(
     val title: String = "",
     val description: String = "",
     val propertyType: String = "Apartment", // "Apartment" or "Shared Room"
-    val monthlyPriceEgp: String = "4500",
-    val universityProximity: String = "Cairo University (5 min walk)",
-    val areaDistrict: String = "Dokki, Giza",
-    val address: String = "12 El-Tahrir St, Dokki",
-    val governorate: String = "Giza",
-    val city: String = "Giza",
-    val bedroomsCount: Int = 2,
-    val totalBedsCount: Int = 4,
+    val monthlyPriceEgp: String = "",
+    val universityProximity: String = "",
+    val areaDistrict: String = "",
+    val address: String = "",
+    val governorate: String = "",
+    val city: String = "",
+    val bedroomsCount: Int = 1,
+    val totalBedsCount: Int = 1,
     val bathroomsCount: Int = 1,
-    val isFurnished: Boolean = true,
-    val hasAc: Boolean = true,
-    val hasWifi: Boolean = true,
-    val amenities: List<String> = listOf("Wi-Fi", "AC", "Washing Machine", "Desk"),
-    val houseRules: List<String> = listOf("No smoking", "Quiet hours after 11 PM"),
+    val isFurnished: Boolean = false,
+    val hasAc: Boolean = false,
+    val hasWifi: Boolean = false,
+    val amenities: List<String> = emptyList(),
+    val houseRules: List<String> = emptyList(),
     val imageUrls: List<String> = emptyList(),
     val latitude: Double? = null,
     val longitude: Double? = null,

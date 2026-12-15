@@ -24,7 +24,6 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
@@ -57,6 +56,7 @@ import com.example.sakanak.R
 import com.example.sakanak.feature.student.profile.ProfileMenuRow
 import com.example.sakanak.feature.student.profile.ProfileStatBox
 import com.example.sakanak.ui.components.EditProfileBottomSheet
+import com.example.sakanak.ui.components.InitialsAvatar
 import com.example.sakanak.ui.components.OwnerBottomNavBar
 import com.example.sakanak.ui.components.OwnerTab
 import com.example.sakanak.ui.components.OwnerTopAppBar
@@ -114,29 +114,19 @@ fun OwnerProfileScreen(
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Avatar Container with camera edit button overlay
+                    // Avatar (edited from the Edit Profile sheet)
                     Box(
                         modifier = Modifier
                             .size(80.dp)
-                            .clip(CircleShape)
-                            .clickable { viewModel.toggleEditSheet(true) }
+                            .clip(CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (!uiState.avatarUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = uiState.avatarUrl,
-                                contentDescription = uiState.ownerName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(id = R.drawable.onboarding1),
-                                contentDescription = uiState.ownerName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-
+                        InitialsAvatar(
+                            name = uiState.ownerName,
+                            avatarUrl = uiState.avatarUrl,
+                            size = 80,
+                            fontSize = 28
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -436,21 +426,15 @@ fun OwnerProfileScreen(
     }
 
     if (uiState.isEditSheetVisible) {
+        val context = androidx.compose.ui.platform.LocalContext.current
         EditProfileBottomSheet(
+            isOwner = true,
             currentName = uiState.ownerName,
-            currentCity = uiState.city,
-            currentUniversityOrDistrict = uiState.district,
-            currentFacultyOrRole = uiState.roleTitle,
-            currentAvatarUrl = uiState.avatarUrl,
             currentPhone = uiState.phone,
-            thirdFieldLabel = "District / Area (المنطقة / الحي)",
-            thirdFieldPlaceholder = "e.g. Dokki, Maadi, Nasr City",
-            thirdIcon = Icons.Filled.LocationOn,
-            fourthFieldLabel = "Role / Title (الصفة / المسمى الوظيفي)",
-            fourthFieldPlaceholder = "e.g. Property Owner, Real Estate Manager",
-            fourthIcon = Icons.Filled.HomeWork,
-            onSave = { name, city, district, roleTitle, avatarUrl, phone ->
-                viewModel.updateProfile(name, city, district, roleTitle, avatarUrl, phone)
+            currentGender = uiState.gender,
+            currentAvatarUrl = uiState.avatarUrl,
+            onSaveOwner = { name, phone, gender, avatarUrl ->
+                viewModel.updateProfile(context, name, phone, gender, avatarUrl)
             },
             onDismiss = { viewModel.toggleEditSheet(false) }
         )

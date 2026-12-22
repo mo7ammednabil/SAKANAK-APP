@@ -227,29 +227,6 @@ fun CommunityScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            (uiState.actionMessage ?: uiState.errorMessage)?.let { msg ->
-                val isErr = uiState.errorMessage != null
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                        .background(
-                            if (isErr) SakanakColors.ErrorLight else SakanakColors.SecondaryLight,
-                            RoundedCornerShape(12.dp)
-                        )
-                        .clickable { viewModel.clearMessages() }
-                        .padding(12.dp)
-                ) {
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = if (isErr) SakanakColors.Error else SakanakColors.Secondary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    )
-                }
-            }
-
             // Roommate Groups List
             if (uiState.groups.isEmpty()) {
                 Box(
@@ -555,45 +532,75 @@ fun RoommateGroupCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val isRequested = group.membership == "requested"
-                Button(
-                    onClick = onActionClick,
-                    enabled = group.membership != "full" && !group.isFull,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = when {
-                            isRequested -> SakanakColors.PrimaryLight
-                            group.badgeText == "1 Spot Left" -> SakanakColors.PrimaryLight
-                            else -> SakanakColors.PrimaryDark
-                        },
-                        contentColor = when {
-                            isRequested -> SakanakColors.Primary
-                            group.badgeText == "1 Spot Left" -> SakanakColors.Primary
-                            else -> Color.White
-                        }
-                    )
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = when {
-                                isRequested -> Icons.Filled.CheckCircle
-                                group.badgeText == "1 Spot Left" -> Icons.Filled.Visibility
-                                else -> Icons.Filled.GroupAdd
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+
+                if (isRequested) {
+                    Button(
+                        onClick = onActionClick,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SakanakColors.PrimaryLight,
+                            contentColor = SakanakColors.Primary
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                    ) {
                         Text(
-                            text = when (group.membership) {
-                                "creator" -> "Delete Group"
-                                "member" -> "Leave"
-                                "requested" -> "Request sent"
-                                "full" -> "Group Full"
-                                else -> if (group.badgeText == "1 Spot Left") "View & Join" else "Request to Join"
-                            },
+                            text = "Cancel request",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
+                    }
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Text(
+                        text = "Request sent",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = SakanakColors.Secondary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                } else {
+                    Button(
+                        onClick = onActionClick,
+                        enabled = group.membership != "full" && !group.isFull,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (group.badgeText == "1 Spot Left") {
+                                SakanakColors.PrimaryLight
+                            } else {
+                                SakanakColors.PrimaryDark
+                            },
+                            contentColor = if (group.badgeText == "1 Spot Left") {
+                                SakanakColors.Primary
+                            } else {
+                                Color.White
+                            }
+                        )
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (group.membership != "none" && group.membership != "full") {
+                                Icon(
+                                    imageVector = if (group.membership == "creator") {
+                                        Icons.Filled.GroupAdd
+                                    } else {
+                                        Icons.Filled.Visibility
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+
+                            Text(
+                                text = when (group.membership) {
+                                    "creator" -> "Delete Group"
+                                    "member" -> "Leave"
+                                    "full" -> "Group Full"
+                                    else -> "Join"
+                                },
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             }

@@ -758,14 +758,16 @@ private fun Step2Location(
                         Icon(
                             imageVector = Icons.Filled.Apartment,
                             contentDescription = null,
-                            tint = SakanakColors.TextMuted,
-                            modifier = Modifier.clickable { universityMenuExpanded = true }
+                            tint = SakanakColors.TextMuted
                         )
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { universityMenuExpanded = true },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = SakanakComponentShapes.InputField
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable { universityMenuExpanded = true }
                 )
                 DropdownMenu(
                     expanded = universityMenuExpanded,
@@ -874,29 +876,27 @@ private fun Step2Location(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
+            OutlinedTextField(
+                value = formState.distanceMinutes.toString(),
+                onValueChange = viewModel::updateDistanceMinutes,
+                label = { Text("Minutes to campus") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = formState.distanceMinutes.toString(),
-                    onValueChange = viewModel::updateDistanceMinutes,
-                    label = { Text("Minutes to campus") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    shape = SakanakComponentShapes.InputField
-                )
-                CounterRow(
-                    label = "Bathrooms",
-                    subtitle = "0–10",
-                    count = formState.bathroomsCount,
-                    icon = Icons.Filled.Bathtub,
-                    onDecrement = { viewModel.updateBathroomsCount(formState.bathroomsCount - 1) },
-                    onIncrement = { viewModel.updateBathroomsCount(formState.bathroomsCount + 1) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                shape = SakanakComponentShapes.InputField
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            CounterRow(
+                label = "Bathrooms",
+                subtitle = "1–10",
+                count = formState.bathroomsCount,
+                icon = Icons.Filled.Bathtub,
+                onDecrement = { viewModel.updateBathroomsCount(formState.bathroomsCount - 1) },
+                onIncrement = { viewModel.updateBathroomsCount(formState.bathroomsCount + 1) },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -1555,11 +1555,13 @@ private fun CounterRow(
             Column {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1
                 )
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(color = SakanakColors.TextSecondary)
+                    style = MaterialTheme.typography.bodySmall.copy(color = SakanakColors.TextSecondary),
+                    maxLines = 1
                 )
             }
         }

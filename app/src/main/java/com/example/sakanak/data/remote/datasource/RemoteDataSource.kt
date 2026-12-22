@@ -27,6 +27,7 @@ import com.example.sakanak.data.remote.dto.BookingRawDto
 import com.example.sakanak.data.remote.dto.BookingStateDto
 import com.example.sakanak.data.remote.dto.ConfirmOtpRequest
 import com.example.sakanak.data.remote.dto.CreateBookingRequest
+import com.example.sakanak.data.remote.dto.CreateWholePropertyBookingRequest
 import com.example.sakanak.data.remote.dto.CreateFaqRequest
 import com.example.sakanak.data.remote.dto.CreateGroupRequest
 import com.example.sakanak.data.remote.dto.CreatePropertyRequest
@@ -222,9 +223,12 @@ class RemoteDataSource(
     suspend fun removeFavorite(propertyId: String): Outcome<FavoriteStateDto> =
         safeApiCall { favoriteApi.remove(propertyId) }
 
-    // ---------- Booking (6) ----------
+    // ---------- Booking (7) ----------
     suspend fun createBooking(request: CreateBookingRequest): Outcome<BookingRawDto> =
         safeApiCall { bookingApi.create(request) }
+
+    suspend fun createWholePropertyBooking(request: CreateWholePropertyBookingRequest): Outcome<BookingRawDto> =
+        safeApiCall { bookingApi.createWholeProperty(request) }
 
     suspend fun getMyBookings(
         status: String? = null,

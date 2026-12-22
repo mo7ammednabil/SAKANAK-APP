@@ -428,15 +428,21 @@ fun ProfileStatBox(
         ) {
             Text(
                 text = value,
+                maxLines = 1,
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
                     color = SakanakColors.Primary,
-                    fontSize = 18.sp
+                    fontSize = 15.sp
                 )
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
+                maxLines = 1,
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontWeight = FontWeight.Medium,
                     color = SakanakColors.TextSecondary,

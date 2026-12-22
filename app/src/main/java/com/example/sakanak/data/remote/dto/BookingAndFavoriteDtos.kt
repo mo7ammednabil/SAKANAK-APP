@@ -17,6 +17,12 @@ data class CreateBookingRequest(
     val durationMonths: Int // 3 | 6 | 9 | 12
 )
 
+data class CreateWholePropertyBookingRequest(
+    val propertyId: String,
+    val moveInDate: String,
+    val durationMonths: Int // 3 | 6 | 9 | 12
+)
+
 data class RejectBookingRequest(
     val reason: String? = null
 )
@@ -27,7 +33,10 @@ data class BookingRawDto(
     val studentId: String,
     val ownerId: String,
     val propertyId: String,
-    val bedId: String,
+    val bedId: String? = null,
+    val bedIds: List<String>? = null,
+    val isWholeProperty: Boolean = false,
+    val bedsCount: Int? = null,
     val moveInDate: String,
     val durationMonths: Int,
     val pricePerMonth: Int,
@@ -69,6 +78,8 @@ data class MyBookingDto(
     val moveInDate: String,
     val durationMonths: Int,
     val pricePerMonth: Int,
+    val isWholeProperty: Boolean = false,
+    val bedsCount: Int? = null,
     val rejectReason: String? = null,
     val createdAt: String,
     val property: BookingPropertyDto? = null,
@@ -106,6 +117,8 @@ data class OwnerRequestDto(
     val moveInDate: String,
     val durationMonths: Int,
     val pricePerMonth: Int,
+    val isWholeProperty: Boolean = false,
+    val bedsCount: Int? = null,
     val rejectReason: String? = null,
     val createdAt: String,
     val student: RequestStudentDto? = null,

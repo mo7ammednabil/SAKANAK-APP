@@ -19,5 +19,7 @@ data class Booking(
     val canCallOrChat: Boolean = false,
     val bedId: String? = null,
     val roomId: String? = null,
-    val chatId: String? = null
+    val chatId: String? = null,
+    val isWholeProperty: Boolean = false,
+    val bedsCount: Int? = null
 )

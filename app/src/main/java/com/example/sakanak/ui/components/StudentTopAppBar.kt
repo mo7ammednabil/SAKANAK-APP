@@ -104,23 +104,26 @@ fun StudentTopAppBar(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box {
-                    IconButton(onClick = { onNotificationClick?.invoke() }) {
-                        Icon(
-                            imageVector = Icons.Outlined.Notifications,
-                            contentDescription = "Notifications",
-                            tint = SakanakColors.TextPrimary
-                        )
+                onNotificationClick?.let { onClick ->
+                    Box {
+                        IconButton(onClick = { onClick() }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Notifications,
+                                contentDescription = "Notifications",
+                                tint = SakanakColors.TextPrimary
+                            )
+                        }
+                        if (hasUnreadNotifications) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 8.dp, end = 8.dp)
+                                    .size(9.dp)
+                                    .background(Color(0xFFE53935), CircleShape)
+                            )
+                        }
                     }
-                    if (hasUnreadNotifications) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 10.dp, end = 10.dp)
-                                .size(8.dp)
-                                .background(SakanakColors.Success, CircleShape)
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(4.dp))
                 }
 
                 Spacer(modifier = Modifier.width(4.dp))

@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+import kotlinx.coroutines.flow.combine
+
 class OwnerTenantsViewModel(
     private val repository: OwnerRepository
 ) : ViewModel() {
@@ -21,11 +23,17 @@ class OwnerTenantsViewModel(
 
     private fun loadTenants() {
         viewModelScope.launch {
-            repository.getTenants().collect { list ->
-                _uiState.value = OwnerTenantsUiState(
-                    tenants = list,
+            combine(
+                repository.getTenants(),
+                repository.getOwnerNotifications()
+            ) { tenants, notifications ->
+                OwnerTenantsUiState(
+                    tenants = tenants,
+                    hasUnreadNotifications = notifications.any { !it.isRead },
                     isLoading = false
                 )
+            }.collect { state ->
+                _uiState.value = state
             }
         }
     }

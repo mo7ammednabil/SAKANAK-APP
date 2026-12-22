@@ -38,6 +38,7 @@ import com.example.sakanak.domain.model.BookingRequestStatus
 import com.example.sakanak.domain.model.BookingStatus
 import com.example.sakanak.domain.model.LandlordInfo
 import com.example.sakanak.domain.model.NotificationGroupHeader
+import com.example.sakanak.domain.model.WholePropertyInfo
 import com.example.sakanak.domain.model.NotificationItem
 import com.example.sakanak.domain.model.OwnerActivityItem
 import com.example.sakanak.domain.model.OwnerBed
@@ -138,9 +139,9 @@ object BackendMappers {
     fun PropertyStatusDto.toOwnerStatus(): OwnerPropertyStatus = when (this) {
         PropertyStatusDto.ACTIVE -> OwnerPropertyStatus.ACTIVE
         PropertyStatusDto.UNDER_REVIEW -> OwnerPropertyStatus.UNDER_REVIEW
-        PropertyStatusDto.DRAFT,
-        PropertyStatusDto.REJECTED,
-        PropertyStatusDto.ARCHIVED -> OwnerPropertyStatus.INACTIVE
+        PropertyStatusDto.DRAFT -> OwnerPropertyStatus.DRAFT
+        PropertyStatusDto.REJECTED -> OwnerPropertyStatus.REJECTED
+        PropertyStatusDto.ARCHIVED -> OwnerPropertyStatus.ARCHIVED
     }
 
     fun BedStatusDto.toDomainBedStatus(): BedStatus = when (this) {
@@ -290,7 +291,14 @@ object BackendMappers {
             isFavorite = isFavorite,
             latitude = location?.lat,
             longitude = location?.lng,
-            liveLocationAddress = address ?: area?.takeIf { it.isNotBlank() }
+            liveLocationAddress = address ?: area?.takeIf { it.isNotBlank() },
+            wholeProperty = wholeProperty?.let {
+                WholePropertyInfo(
+                    canBook = it.canBook,
+                    bedsCount = it.bedsCount,
+                    pricePerMonth = it.pricePerMonth
+                )
+            }
         )
     }
 
@@ -310,6 +318,7 @@ object BackendMappers {
         distanceMinutes = distanceMinutes,
         bedroomsCount = bedrooms,
         totalBeds = bedsTotal,
+        bedsAvailable = bedsAvailable,
         capacity = bedsTotal,
         hasAc = amenities.contains(AmenityDto.AC),
         hasWifi = amenities.contains(AmenityDto.WIFI),
@@ -325,48 +334,60 @@ object BackendMappers {
         id = code,
         propertyId = property?.id.orEmpty(),
         propertyTitle = property?.title.orEmpty(),
-        roomTypeDescription = listOfNotNull(
-            bed?.label?.let { "Bed $it" },
-            bed?.roomName
-        ).joinToString(" · "),
+        roomTypeDescription = if (isWholeProperty) {
+            "Whole Property (${bedsCount ?: 0} Beds)"
+        } else {
+            listOfNotNull(
+                bed?.label?.let { "Bed $it" },
+                bed?.roomName
+            ).joinToString(" · ")
+        },
         status = status.toStudentBookingStatus(),
         moveInDate = moveInDate,
         durationMonths = durationMonths,
         imageUrl = property?.cover.toImageUrlOrNull(),
         ownerPhone = owner?.phone,
         canCallOrChat = status == BookingStatusDto.APPROVED || status == BookingStatusDto.MOVED_IN,
-        bedId = bed?.id
+        bedId = bed?.id,
+        isWholeProperty = isWholeProperty,
+        bedsCount = bedsCount
     )
 
     fun OwnerRequestDto.toDomainOwnerRequest(): OwnerBookingRequest = OwnerBookingRequest(
         id = id,
+        code = code,
         studentId = student?.id.orEmpty(),
         studentName = student?.fullName.orEmpty(),
         studentAvatarUrl = student?.image.toImageUrlOrNull(),
+        isStudentVerified = student?.isVerified ?: false,
         university = student?.university.orEmpty(),
         major = student?.faculty.orEmpty(),
         propertyId = property?.id.orEmpty(),
         propertyTitle = property?.title.orEmpty(),
-        roomName = bed?.roomName.orEmpty(),
+        roomName = if (isWholeProperty) "Whole Property" else bed?.roomName.orEmpty(),
         bedId = bed?.id.orEmpty(),
-        bedName = bed?.label?.let { "Bed $it" }.orEmpty(),
+        bedName = if (isWholeProperty) "${bedsCount ?: 0} Beds" else bed?.label?.let { "Bed $it" }.orEmpty(),
         priceEgp = pricePerMonth,
         moveInDate = moveInDate,
         durationMonths = durationMonths,
         timeAgo = createdAt,
-        status = status.toOwnerRequestStatus()
+        status = status.toOwnerRequestStatus(),
+        isWholeProperty = isWholeProperty,
+        bedsCount = bedsCount
     )
 
     // ---------- Owner Dashboard & Occupancy ----------
 
     fun DashboardDto.toDomainStats(): OwnerDashboardStats = OwnerDashboardStats(
         totalListings = properties.total,
+        activeListings = properties.active ?: 0,
         totalBeds = beds.total,
         bedsOpen = beds.available,
         occupiedBeds = beds.occupied,
         pendingBeds = beds.pending,
         monthlyRevenueEgp = 0,
         occupancyPercentage = occupancyRate.toInt(),
+        occupancyTarget = occupancyTarget,
         pendingRequestsCount = pendingRequests
     )
 

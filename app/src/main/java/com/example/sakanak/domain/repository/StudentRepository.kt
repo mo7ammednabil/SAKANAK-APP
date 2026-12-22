@@ -30,6 +30,11 @@ interface StudentRepository {
         moveInDate: String,
         durationMonths: Int
     ): Result<String>
+    suspend fun submitWholePropertyBookingRequest(
+        propertyId: String,
+        moveInDate: String,
+        durationMonths: Int
+    ): Result<String>
     fun getRoommateGroups(): Flow<List<RoommateGroup>>
     fun getCommunityError(): Flow<String?>
     suspend fun createRoommateGroup(

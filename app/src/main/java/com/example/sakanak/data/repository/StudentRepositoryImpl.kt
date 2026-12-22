@@ -16,6 +16,7 @@ import com.example.sakanak.data.remote.dto.AssistantSearchRequest
 import com.example.sakanak.data.remote.dto.AssistantTypeDto
 import com.example.sakanak.data.remote.dto.GenderPolicyDto
 import com.example.sakanak.data.remote.dto.CreateBookingRequest
+import com.example.sakanak.data.remote.dto.CreateWholePropertyBookingRequest
 import com.example.sakanak.data.remote.dto.CreateGroupRequest
 import com.example.sakanak.data.remote.dto.UpdateProfileRequest
 import com.example.sakanak.domain.model.AvailableBed
@@ -249,14 +250,63 @@ class StudentRepositoryImpl(
         moveInDate: String,
         durationMonths: Int
     ): Result<String> {
-        val remote = remoteDataSource ?: return Result.failure(
-            IllegalStateException("Booking requires a network connection")
-        )
+        val remote = remoteDataSource ?: run {
+            val prop = _testProperties.value.find { it.id == propertyId }
+            val newBooking = Booking(
+                id = "SK-${(100000..999999).random()}",
+                propertyId = propertyId,
+                propertyTitle = prop?.title ?: "Property Booking",
+                roomTypeDescription = "Bed Booking",
+                status = BookingStatus.PENDING,
+                moveInDate = moveInDate,
+                durationMonths = durationMonths,
+                bedId = bedId
+            )
+            _testBookings.update { listOf(newBooking) + it }
+            return Result.success(newBooking.id)
+        }
 
         val validDuration = if (durationMonths in listOf(3, 6, 9, 12)) durationMonths else 6
         val outcome = remote.createBooking(
             CreateBookingRequest(
                 bedId = bedId,
+                moveInDate = moveInDate,
+                durationMonths = validDuration
+            )
+        )
+        return when (outcome) {
+            is Outcome.Ok -> Result.success(outcome.value.code)
+            is Outcome.Fail -> Result.failure(Exception(outcome.error.errorMessage))
+        }
+    }
+
+    override suspend fun submitWholePropertyBookingRequest(
+        propertyId: String,
+        moveInDate: String,
+        durationMonths: Int
+    ): Result<String> {
+        val remote = remoteDataSource ?: run {
+            val prop = _testProperties.value.find { it.id == propertyId }
+            val beds = prop?.bedsCount ?: 4
+            val newBooking = Booking(
+                id = "SK-${(100000..999999).random()}",
+                propertyId = propertyId,
+                propertyTitle = prop?.title ?: "Property Booking",
+                roomTypeDescription = "Whole Property ($beds Beds)",
+                status = BookingStatus.PENDING,
+                moveInDate = moveInDate,
+                durationMonths = durationMonths,
+                isWholeProperty = true,
+                bedsCount = beds
+            )
+            _testBookings.update { listOf(newBooking) + it }
+            return Result.success(newBooking.id)
+        }
+
+        val validDuration = if (durationMonths in listOf(3, 6, 9, 12)) durationMonths else 6
+        val outcome = remote.createWholePropertyBooking(
+            CreateWholePropertyBookingRequest(
+                propertyId = propertyId,
                 moveInDate = moveInDate,
                 durationMonths = validDuration
             )

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -41,8 +42,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -411,14 +417,69 @@ fun OwnerPropertyDetailsScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
+                var pendingMoveInBed by remember { mutableStateOf<Pair<String, String>?>(null) }
+                var pendingMoveOutBed by remember { mutableStateOf<Pair<String, String>?>(null) }
+
                 // Rooms List
                 property.rooms.forEach { room ->
                     RoomSection(
                         room = room,
-                        onConfirmMoveIn = { bedId -> viewModel.confirmMoveIn(room.id, bedId) },
-                        onConfirmMoveOut = { bedId -> viewModel.confirmMoveOut(room.id, bedId) }
+                        onConfirmMoveIn = { bedId -> pendingMoveInBed = Pair(room.id, bedId) },
+                        onConfirmMoveOut = { bedId -> pendingMoveOutBed = Pair(room.id, bedId) }
                     )
                     Spacer(modifier = Modifier.height(20.dp))
+                }
+
+                pendingMoveInBed?.let { (roomId, bedId) ->
+                    AlertDialog(
+                        onDismissRequest = { pendingMoveInBed = null },
+                        title = { Text("Confirm Move-In", fontWeight = FontWeight.Bold) },
+                        text = {
+                            Text("Confirming move-in will mark the bed as occupied. If this is a whole property booking, move-in will apply to all beds of this booking.")
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    viewModel.confirmMoveIn(roomId, bedId)
+                                    pendingMoveInBed = null
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = SakanakColors.PrimaryDark)
+                            ) {
+                                Text("Confirm Move-In", fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { pendingMoveInBed = null }) {
+                                Text("Cancel")
+                            }
+                        }
+                    )
+                }
+
+                pendingMoveOutBed?.let { (roomId, bedId) ->
+                    AlertDialog(
+                        onDismissRequest = { pendingMoveOutBed = null },
+                        title = { Text("Confirm Move-Out", fontWeight = FontWeight.Bold) },
+                        text = {
+                            Text("Confirming move-out will mark the bed as available. If this is a whole property booking, move-out will apply to all beds of this booking.")
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    viewModel.confirmMoveOut(roomId, bedId)
+                                    pendingMoveOutBed = null
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = SakanakColors.PrimaryDark)
+                            ) {
+                                Text("Confirm Move-Out", fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { pendingMoveOutBed = null }) {
+                                Text("Cancel")
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -507,7 +568,10 @@ fun BedCardItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
@@ -524,9 +588,11 @@ fun BedCardItem(
 
                             Spacer(modifier = Modifier.width(12.dp))
 
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = bed.moveInDate?.let { "${bed.bedName} • Move-in $it" } ?: bed.bedName,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = SakanakColors.TextSecondary,
                                         fontSize = 12.sp
@@ -535,6 +601,8 @@ fun BedCardItem(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = bed.tenant?.name ?: "Occupied Tenant",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Bold,
                                         color = SakanakColors.TextPrimary,
@@ -543,6 +611,8 @@ fun BedCardItem(
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         SakanakBadge(
                             text = "• Occupied",
@@ -569,6 +639,8 @@ fun BedCardItem(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Confirm Move-Out",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = SakanakColors.Primary,
@@ -584,7 +656,10 @@ fun BedCardItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
@@ -602,9 +677,11 @@ fun BedCardItem(
 
                             Spacer(modifier = Modifier.width(12.dp))
 
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "${bed.bedName} • ${bed.pendingStudentNote ?: "Awaiting Signature"}",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = SakanakColors.TextSecondary,
                                         fontSize = 12.sp
@@ -613,6 +690,8 @@ fun BedCardItem(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = bed.pendingStudentName ?: "Pending Agreement",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Bold,
                                         color = SakanakColors.TextPrimary,
@@ -621,6 +700,8 @@ fun BedCardItem(
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         SakanakBadge(
                             text = "• Pending",
@@ -647,10 +728,13 @@ fun BedCardItem(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Confirm Rental Agreement & Move-In",
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
-                                fontSize = 14.sp
+                                fontSize = 13.sp
                             )
                         )
                     }
@@ -662,7 +746,10 @@ fun BedCardItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
@@ -680,9 +767,11 @@ fun BedCardItem(
 
                             Spacer(modifier = Modifier.width(12.dp))
 
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = bed.bedName,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = SakanakColors.TextSecondary,
                                         fontSize = 12.sp

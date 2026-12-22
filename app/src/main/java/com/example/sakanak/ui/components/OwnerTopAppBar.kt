@@ -39,7 +39,8 @@ fun OwnerTopAppBar(
     title: String,
     subtitle: String? = "SAKANAK",
     showBackButton: Boolean = false,
-    hasUnreadNotifications: Boolean = true,
+    hasUnreadNotifications: Boolean = false,
+    unreadCount: Int = 0,
     onBackClick: (() -> Unit)? = null,
     onNotificationClick: (() -> Unit)? = null,
     onProfileClick: (() -> Unit)? = null,
@@ -114,13 +115,30 @@ fun OwnerTopAppBar(
                                 tint = SakanakColors.TextPrimary
                             )
                         }
-                        if (hasUnreadNotifications) {
+                        if (unreadCount > 0) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(top = 10.dp, end = 10.dp)
-                                    .size(8.dp)
-                                    .background(SakanakColors.Success, CircleShape)
+                                    .padding(top = 6.dp, end = 6.dp)
+                                    .background(Color(0xFFE53935), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = 12.sp
+                                )
+                            }
+                        } else if (hasUnreadNotifications) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 8.dp, end = 8.dp)
+                                    .size(9.dp)
+                                    .background(Color(0xFFE53935), CircleShape)
                             )
                         }
                     }

@@ -13,7 +13,9 @@ data class OwnerRequestsUiState(
     val selectedFilter: RequestFilterTab = RequestFilterTab.PENDING,
     val allRequests: List<OwnerBookingRequest> = emptyList(),
     val filteredRequests: List<OwnerBookingRequest> = emptyList(),
+    val hasUnreadNotifications: Boolean = false,
     val isLoading: Boolean = false,
     val actionMessage: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val suggestRejectRequestId: String? = null
 )

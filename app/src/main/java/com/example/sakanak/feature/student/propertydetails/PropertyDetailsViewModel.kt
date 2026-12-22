@@ -56,6 +56,39 @@ class PropertyDetailsViewModel(
         }
     }
 
+    fun sendWholePropertyBookingRequest() {
+        val currentProp = _uiState.value.property ?: return
+        val wholeProp = currentProp.wholeProperty ?: return
+        if (!wholeProp.canBook) {
+            _uiState.update {
+                it.copy(requestMessage = "Whole property booking is not available.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            val result = studentRepository.submitWholePropertyBookingRequest(
+                propertyId = currentProp.id,
+                moveInDate = LocalDate.now().plusDays(1).toString(),
+                durationMonths = 6
+            )
+            result.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        isRequestSubmitted = true,
+                        requestMessage = "Whole property booking request sent to the owner!"
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isRequestSubmitted = false,
+                        requestMessage = err.message ?: "Unable to submit whole property request."
+                    )
+                }
+            }
+        }
+    }
+
     fun sendBookingRequest() {
         val currentProp = _uiState.value.property ?: return
         val selectedBed = _uiState.value.selectedBed ?: run {

@@ -74,7 +74,14 @@ data class PropertyDetailsDto(
     val rooms: List<RoomDetailDto> = emptyList(),
     val address: String? = null,
     val location: LatLngDto? = null,
-    val owner: PropertyOwnerDto? = null
+    val owner: PropertyOwnerDto? = null,
+    val wholeProperty: WholePropertyDto? = null
+)
+
+data class WholePropertyDto(
+    val canBook: Boolean = false,
+    val bedsCount: Int = 0,
+    val pricePerMonth: Int = 0
 )
 
 // ---------- Owner Portfolio & Dashboard ----------

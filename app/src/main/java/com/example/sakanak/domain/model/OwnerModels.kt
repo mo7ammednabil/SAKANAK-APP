@@ -9,6 +9,9 @@ enum class BedStatus {
 enum class OwnerPropertyStatus {
     ACTIVE,
     UNDER_REVIEW,
+    DRAFT,
+    REJECTED,
+    ARCHIVED,
     INACTIVE
 }
 
@@ -68,6 +71,7 @@ data class OwnerProperty(
     val priceEgp: Int,                 // e.g. 4500
     val propertyType: String = "Apartment",
     val status: OwnerPropertyStatus = OwnerPropertyStatus.ACTIVE,
+    val rejectReason: String? = null,
     val isVerified: Boolean = false,
     val address: String,               // e.g. "12 El-Tahrir St, Dokki"
     val area: String,                  // e.g. "Dokki"
@@ -78,6 +82,7 @@ data class OwnerProperty(
     val distanceMinutes: Int? = null,
     val bedroomsCount: Int = 0,
     val totalBeds: Int = 0,
+    val bedsAvailable: Int = 0,
     val bathroomsCount: Int = 0,
     val capacity: Int = 0,
     val hasAc: Boolean = false,
@@ -107,9 +112,11 @@ data class OwnerProperty(
 
 data class OwnerBookingRequest(
     val id: String,
+    val code: String = "",
     val studentId: String,
     val studentName: String,
     val studentAvatarUrl: String? = null,
+    val isStudentVerified: Boolean = false,
     val university: String,            // e.g. "Cairo Univ"
     val major: String,                 // e.g. "Engineering"
     val propertyId: String,
@@ -122,17 +129,21 @@ data class OwnerBookingRequest(
     val durationMonths: Int = 0,
     val timeAgo: String = "",
     val status: BookingRequestStatus = BookingRequestStatus.PENDING,
-    val studentPhone: String? = null
+    val studentPhone: String? = null,
+    val isWholeProperty: Boolean = false,
+    val bedsCount: Int? = null
 )
 
 data class OwnerDashboardStats(
     val totalListings: Int = 0,
+    val activeListings: Int = 0,
     val totalBeds: Int = 0,
     val bedsOpen: Int = 0,
     val occupiedBeds: Int = 0,
     val pendingBeds: Int = 0,
     val monthlyRevenueEgp: Int = 0,
     val occupancyPercentage: Int = 0,
+    val occupancyTarget: Int = 85,
     val pendingRequestsCount: Int = 0
 )
 

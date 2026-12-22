@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.DoorFront
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.HomeWork
 import androidx.compose.material.icons.filled.LocalLaundryService
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -491,6 +492,69 @@ fun PropertyDetailsScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
+                // Whole Property Booking Option
+                property.wholeProperty?.let { wp ->
+                    if (wp.canBook) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(SakanakDimens.BorderWidth, SakanakColors.Primary, RoundedCornerShape(20.dp)),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = SakanakColors.PrimaryLight.copy(alpha = 0.6f))
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .background(SakanakColors.PrimaryDark, RoundedCornerShape(10.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.HomeWork,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column {
+                                            Text(
+                                                text = "Book Whole Property (حجز العقار كله)",
+                                                style = MaterialTheme.typography.titleMedium.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.sp,
+                                                    color = SakanakColors.PrimaryDark
+                                                )
+                                            )
+                                            Text(
+                                                text = "${wp.bedsCount} Beds Total • ${formatPrice(wp.pricePerMonth)} EGP/month",
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    color = SakanakColors.TextSecondary,
+                                                    fontSize = 12.sp
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                                SakanakButton(
+                                    text = if (uiState.isRequestSubmitted) "Request Sent (Pending Approval)" else "Book Entire Property (${formatPrice(wp.pricePerMonth)} EGP/mo)",
+                                    showArrow = false,
+                                    enabled = !uiState.isRequestSubmitted,
+                                    onClick = viewModel::sendWholePropertyBookingRequest
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(20.dp))
+                    }
+                }
+
                 // Available Beds Selector Section
                 Text(
                     text = "Available Beds",
@@ -713,7 +777,7 @@ fun PropertyDetailsScreen(
 
             fullScreenImageIndex?.let { index ->
                 FullScreenPhotoViewer(
-                    images = if (property.images.isNotEmpty()) property.images else listOf(""),
+                    images = property.images.ifEmpty { listOf("") },
                     initialPage = index,
                     onDismiss = { fullScreenImageIndex = null }
                 )

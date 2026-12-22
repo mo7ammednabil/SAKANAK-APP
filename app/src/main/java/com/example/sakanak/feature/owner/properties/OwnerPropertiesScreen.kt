@@ -3,6 +3,7 @@ package com.example.sakanak.feature.owner.properties
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +79,7 @@ fun OwnerPropertiesScreen(
             OwnerTopAppBar(
                 title = "Properties",
                 subtitle = "SAKANAK",
+                hasUnreadNotifications = uiState.hasUnreadNotifications,
                 onNotificationClick = onNavigateToNotifications,
                 onProfileClick = onNavigateToProfile
             )
@@ -185,7 +187,9 @@ fun OwnerPropertiesScreen(
 
             // Filter Chips (All, Active, Under Review)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val activeCount = uiState.allProperties.count { it.status == OwnerPropertyStatus.ACTIVE }
@@ -263,6 +267,8 @@ fun PropertyFilterPill(
     ) {
         Text(
             text = text,
+            maxLines = 1,
+            softWrap = false,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.Bold,
                 color = if (isSelected) Color.White else SakanakColors.PrimaryDark,
@@ -317,7 +323,22 @@ fun OwnerPropertyCardItem(
                             containerColor = SakanakColors.WarningLight,
                             contentColor = SakanakColors.Warning
                         )
-                        else -> SakanakBadge(
+                        OwnerPropertyStatus.DRAFT -> SakanakBadge(
+                            text = "• Draft",
+                            containerColor = SakanakColors.SurfaceSecondary,
+                            contentColor = SakanakColors.TextSecondary
+                        )
+                        OwnerPropertyStatus.REJECTED -> SakanakBadge(
+                            text = "• Rejected",
+                            containerColor = SakanakColors.ErrorLight,
+                            contentColor = SakanakColors.Error
+                        )
+                        OwnerPropertyStatus.ARCHIVED -> SakanakBadge(
+                            text = "• Archived",
+                            containerColor = SakanakColors.SurfaceSecondary,
+                            contentColor = SakanakColors.TextSecondary
+                        )
+                        OwnerPropertyStatus.INACTIVE -> SakanakBadge(
                             text = "• Inactive",
                             containerColor = SakanakColors.SurfaceSecondary,
                             contentColor = SakanakColors.TextSecondary
@@ -481,6 +502,8 @@ fun OwnerPropertyCardItem(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Edit",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = SakanakColors.Primary

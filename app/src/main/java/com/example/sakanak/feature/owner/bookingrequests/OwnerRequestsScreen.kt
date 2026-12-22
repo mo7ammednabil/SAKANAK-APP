@@ -22,8 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.HomeWork
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -33,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -40,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,6 +76,7 @@ fun OwnerRequestsScreen(
             OwnerTopAppBar(
                 title = "Requests",
                 subtitle = "SAKANAK",
+                hasUnreadNotifications = uiState.hasUnreadNotifications,
                 onNotificationClick = onNavigateToNotifications,
                 onProfileClick = onNavigateToProfile
             )
@@ -133,7 +139,9 @@ fun OwnerRequestsScreen(
 
             // Filter Tabs Row (Pending 3, Approved 1, Rejected 0)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val pendingCount = uiState.allRequests.count { it.status == BookingRequestStatus.PENDING }
@@ -215,6 +223,38 @@ fun OwnerRequestsScreen(
                 }
             }
         }
+
+        // Suggest Reject Dialog on 409 Property Changed
+        uiState.suggestRejectRequestId?.let { reqId ->
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissRejectPrompt() },
+                title = {
+                    Text(
+                        text = "Property Rooms/Beds Changed",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                },
+                text = {
+                    Text(
+                        text = "The rooms or beds of this property were modified after this request was sent. This request cannot be approved. Please reject it so the student can send a new request.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { viewModel.rejectRequest(reqId) },
+                        colors = ButtonDefaults.buttonColors(containerColor = SakanakColors.Error)
+                    ) {
+                        Text("Reject Request (رفض الطلب)", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.dismissRejectPrompt() }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -234,6 +274,8 @@ fun RequestFilterPill(
     ) {
         Text(
             text = text,
+            maxLines = 1,
+            softWrap = false,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.Bold,
                 color = if (isSelected) Color.White else SakanakColors.PrimaryDark,
@@ -263,7 +305,10 @@ fun OwnerRequestCardItem(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(48.dp)
@@ -280,9 +325,11 @@ fun OwnerRequestCardItem(
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = request.studentName,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = SakanakColors.TextPrimary,
@@ -291,6 +338,8 @@ fun OwnerRequestCardItem(
                         )
                         Text(
                             text = "${request.university} • ${request.major}",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextSecondary,
                                 fontSize = 13.sp
@@ -299,11 +348,24 @@ fun OwnerRequestCardItem(
                     }
                 }
 
-                SakanakBadge(
-                    text = request.timeAgo,
-                    containerColor = SakanakColors.WarningLight,
-                    contentColor = SakanakColors.Warning
-                )
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (request.isWholeProperty) {
+                        SakanakBadge(
+                            text = "Whole Property",
+                            containerColor = SakanakColors.PrimaryLight,
+                            contentColor = SakanakColors.Primary
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+
+                    SakanakBadge(
+                        text = request.timeAgo,
+                        containerColor = SakanakColors.WarningLight,
+                        contentColor = SakanakColors.Warning
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -321,16 +383,25 @@ fun OwnerRequestCardItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
-                                imageVector = Icons.Filled.Bed,
+                                imageVector = if (request.isWholeProperty) Icons.Filled.HomeWork else Icons.Filled.Bed,
                                 contentDescription = null,
                                 tint = SakanakColors.Primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "${request.propertyTitle} • ${request.bedName}",
+                                text = if (request.isWholeProperty) {
+                                    "${request.propertyTitle} • Whole Property (${request.bedsCount ?: 0} Beds)"
+                                } else {
+                                    "${request.propertyTitle} • ${request.bedName}"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = SakanakColors.Primary,
@@ -339,8 +410,12 @@ fun OwnerRequestCardItem(
                             )
                         }
 
+                        Spacer(modifier = Modifier.width(8.dp))
+
                         Text(
                             text = "${String.format(Locale.US, "%,d", request.priceEgp)} EGP/mo",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = SakanakColors.Primary,
@@ -357,6 +432,8 @@ fun OwnerRequestCardItem(
                     ) {
                         Text(
                             text = "📅 Move-in: ${request.moveInDate}",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextSecondary,
                                 fontSize = 12.sp
@@ -364,6 +441,8 @@ fun OwnerRequestCardItem(
                         )
                         Text(
                             text = "⏱ Duration: ${request.durationMonths} Months",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextSecondary,
                                 fontSize = 12.sp
@@ -427,6 +506,8 @@ fun OwnerRequestCardItem(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Reject",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = SakanakColors.Error,
@@ -450,6 +531,8 @@ fun OwnerRequestCardItem(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Accept",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,

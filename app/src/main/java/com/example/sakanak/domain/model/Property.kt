@@ -51,5 +51,12 @@ data class Property(
     val isFavorite: Boolean = false,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val liveLocationAddress: String? = null
+    val liveLocationAddress: String? = null,
+    val wholeProperty: WholePropertyInfo? = null
+)
+
+data class WholePropertyInfo(
+    val canBook: Boolean = false,
+    val bedsCount: Int = 0,
+    val pricePerMonth: Int = 0
 )

@@ -27,8 +27,9 @@ class OwnerPropertiesViewModel(
             combine(
                 repository.getOwnerProperties(),
                 repository.getDashboardStats(),
+                repository.getOwnerNotifications(),
                 _selectedFilter
-            ) { properties, stats, filter ->
+            ) { properties, stats, notifications, filter ->
                 val filtered = when (filter) {
                     PropertyFilterTab.ALL -> properties
                     PropertyFilterTab.ACTIVE -> properties.filter { it.status == OwnerPropertyStatus.ACTIVE }
@@ -39,6 +40,7 @@ class OwnerPropertiesViewModel(
                     allProperties = properties,
                     filteredProperties = filtered,
                     stats = stats,
+                    hasUnreadNotifications = notifications.any { !it.isRead },
                     isLoading = false
                 )
             }.collect { newState ->

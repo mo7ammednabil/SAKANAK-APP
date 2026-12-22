@@ -364,6 +364,8 @@ private fun StepProgressHeader(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = title,
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = textColor,

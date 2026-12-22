@@ -15,5 +15,6 @@ data class OwnerPropertiesUiState(
     val allProperties: List<OwnerProperty> = emptyList(),
     val filteredProperties: List<OwnerProperty> = emptyList(),
     val stats: OwnerDashboardStats = OwnerDashboardStats(),
+    val hasUnreadNotifications: Boolean = false,
     val isLoading: Boolean = false
 )

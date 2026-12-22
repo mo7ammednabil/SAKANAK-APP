@@ -21,7 +21,7 @@ interface OwnerRepository {
     fun getOwnerNotificationError(): Flow<String?>
 
     suspend fun approveBookingRequest(requestId: String): Result<Unit>
-    suspend fun rejectBookingRequest(requestId: String): Result<Unit>
+    suspend fun rejectBookingRequest(requestId: String, reason: String? = null): Result<Unit>
 
     suspend fun confirmRentalAgreementAndMoveIn(propertyId: String, roomId: String, bedId: String): Result<Unit>
     suspend fun confirmMoveOut(propertyId: String, roomId: String, bedId: String): Result<Unit>

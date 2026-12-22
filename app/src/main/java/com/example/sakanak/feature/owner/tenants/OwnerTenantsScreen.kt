@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +62,7 @@ fun OwnerTenantsScreen(
                 title = "Current Tenants",
                 subtitle = null,
                 showBackButton = true,
+                hasUnreadNotifications = uiState.hasUnreadNotifications,
                 onBackClick = onNavigateBack,
                 onProfileClick = onNavigateToProfile
             )
@@ -130,7 +132,10 @@ fun TenantCardItem(tenant: TenantInfo) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(48.dp)
@@ -147,9 +152,11 @@ fun TenantCardItem(tenant: TenantInfo) {
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = tenant.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = SakanakColors.TextPrimary,
@@ -158,6 +165,8 @@ fun TenantCardItem(tenant: TenantInfo) {
                         )
                         Text(
                             text = "${tenant.university} • ${tenant.major}",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextSecondary,
                                 fontSize = 12.sp
@@ -165,6 +174,8 @@ fun TenantCardItem(tenant: TenantInfo) {
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 when (tenant.status) {
                     com.example.sakanak.domain.model.TenantStatus.ACTIVE -> SakanakBadge(
@@ -199,7 +210,10 @@ fun TenantCardItem(tenant: TenantInfo) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.Bed,
                                 contentDescription = null,
@@ -209,6 +223,8 @@ fun TenantCardItem(tenant: TenantInfo) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "${tenant.propertyTitle} • ${tenant.roomBedName}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = SakanakColors.Primary,
@@ -219,6 +235,8 @@ fun TenantCardItem(tenant: TenantInfo) {
 
                         Text(
                             text = "${String.format(Locale.US, "%,d", tenant.monthlyRentEgp)} EGP/mo",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = SakanakColors.Primary,
@@ -235,6 +253,8 @@ fun TenantCardItem(tenant: TenantInfo) {
                     ) {
                         Text(
                             text = "📅 Move-in: ${tenant.moveInDate}",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextSecondary,
                                 fontSize = 12.sp
@@ -242,6 +262,8 @@ fun TenantCardItem(tenant: TenantInfo) {
                         )
                         Text(
                             text = "⏱ Lease: ${tenant.durationMonths} Months",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextSecondary,
                                 fontSize = 12.sp

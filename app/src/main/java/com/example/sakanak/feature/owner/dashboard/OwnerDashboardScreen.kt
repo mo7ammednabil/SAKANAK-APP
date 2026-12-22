@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -435,34 +436,40 @@ fun StatMetricCard(
         colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(10.dp),
             horizontalAlignment = Alignment.Start
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .background(iconBg, RoundedCornerShape(10.dp)),
+                    .size(32.dp)
+                    .background(iconBg, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
                     tint = iconTint,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = value,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     color = SakanakColors.TextPrimary,
-                    fontSize = 18.sp
+                    fontSize = 15.sp
                 )
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = title,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = SakanakColors.TextSecondary,
                     fontSize = 11.sp
@@ -491,7 +498,10 @@ fun DashboardRequestCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -508,9 +518,11 @@ fun DashboardRequestCard(
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = request.studentName,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
@@ -518,6 +530,8 @@ fun DashboardRequestCard(
                         )
                         Text(
                             text = "${request.university} • ${request.major}",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextSecondary,
                                 fontSize = 12.sp
@@ -525,6 +539,8 @@ fun DashboardRequestCard(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 SakanakBadge(
                     text = request.timeAgo,
@@ -548,7 +564,10 @@ fun DashboardRequestCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.Bed,
                                 contentDescription = null,
@@ -557,7 +576,13 @@ fun DashboardRequestCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "${request.propertyTitle} • ${request.bedName}",
+                                text = if (request.isWholeProperty) {
+                                    "${request.propertyTitle} • Whole Property (${request.bedsCount ?: 0} Beds)"
+                                } else {
+                                    "${request.propertyTitle} • ${request.bedName}"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = SakanakColors.Primary,
@@ -566,8 +591,12 @@ fun DashboardRequestCard(
                             )
                         }
 
+                        Spacer(modifier = Modifier.width(8.dp))
+
                         Text(
                             text = "${String.format(Locale.US, "%,d", request.priceEgp)} EGP/mo",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = SakanakColors.Primary,
@@ -584,6 +613,8 @@ fun DashboardRequestCard(
                     ) {
                         Text(
                             text = "📅 Move-in: ${request.moveInDate}",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextSecondary,
                                 fontSize = 12.sp
@@ -591,6 +622,8 @@ fun DashboardRequestCard(
                         )
                         Text(
                             text = "⏱ Duration: ${request.durationMonths} Months",
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = SakanakColors.TextSecondary,
                                 fontSize = 12.sp

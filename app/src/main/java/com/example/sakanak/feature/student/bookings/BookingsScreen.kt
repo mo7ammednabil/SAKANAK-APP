@@ -306,6 +306,15 @@ fun BookingCardItem(
 
                     Spacer(modifier = Modifier.height(2.dp))
 
+                    if (booking.isWholeProperty) {
+                        SakanakBadge(
+                            text = "Whole Property • ${booking.bedsCount ?: 0} Beds",
+                            containerColor = SakanakColors.PrimaryLight,
+                            contentColor = SakanakColors.Primary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+
                     Text(
                         text = booking.roomTypeDescription,
                         style = MaterialTheme.typography.bodySmall.copy(

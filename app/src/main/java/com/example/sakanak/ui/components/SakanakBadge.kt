@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.sakanak.ui.theme.SakanakColors
 
+import androidx.compose.ui.text.style.TextOverflow
+
 @Composable
 fun SakanakBadge(
     text: String,
@@ -45,6 +47,9 @@ fun SakanakBadge(
         }
         Text(
             text = text,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,
